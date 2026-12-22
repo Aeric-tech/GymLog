@@ -14,6 +14,8 @@
   
   <!-- Tailwind CSS -->
   <script src="https://cdn.tailwindcss.com"></script>
+  <!-- SortableJS (支援 iPhone 觸控與電腦滑鼠流暢拖曳排序) -->
+  <script src="https://cdn.jsdelivr.net/npm/sortablejs@1.15.2/Sortable.min.js"></script>
   <script>
     tailwind.config = {
       darkMode: 'class',
@@ -79,6 +81,20 @@
       transition: transform 0.1s ease;
     }
 
+    /* SortableJS 拖曳樣式回饋 */
+    .sortable-ghost {
+      opacity: 0.35;
+      border: 2px dashed #10B981 !important;
+      transform: scale(0.98);
+    }
+    .sortable-chosen {
+      box-shadow: 0 12px 28px rgba(0, 0, 0, 0.55);
+      z-index: 20;
+    }
+    .drag-handle {
+      touch-action: none;
+    }
+
     /* Toast 動畫 */
     @keyframes fadeSlideUp {
       from { opacity: 0; transform: translate(-50%, 16px); }
@@ -99,6 +115,11 @@
   <!-- 隱藏的共用檔案上傳輸入框 (匯入備份) -->
   <input type="file" id="importFileInput" accept=".json,application/json" class="hidden">
   <!-- 隱藏的快速換圖輸入框 -->
+  <!-- 隱藏的共用檔案上傳輸入框 (匯入 JSON 備份) -->
+  <input type="file" id="importFileInput" accept=".json,application/json" class="hidden">
+  <!-- 隱藏的共用檔案上傳輸入框 (匯入 CSV 訓練紀錄) -->
+  <input type="file" id="importCsvInput" accept=".csv,text/csv" class="hidden">
+  <!-- 隱藏的快速換圖輸入框 -->
   <input type="file" id="quickImageInput" accept="image/png, image/jpeg, image/gif, image/webp" class="hidden">
 
   <!-- ==================== 視圖 1：首頁（項目總覽） ==================== -->
@@ -118,21 +139,13 @@
           </div>
         </div>
 
-        <!-- 右上角備份按鈕群 -->
-        <div class="flex items-center gap-1.5">
-          <button onclick="exportBackup()" class="px-2.5 py-2 rounded-xl bg-slate-800 hover:bg-slate-700 active:bg-slate-600 border border-slate-700 text-xs font-medium text-slate-200 flex items-center gap-1 transition">
-            <svg class="w-3.5 h-3.5 text-emerald-400" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
-              <path stroke-linecap="round" stroke-linejoin="round" d="M4 16v1a3 3 0 003 3h10a3 3 0 003-3v-1m-4-4l-4 4m0 0l-4-4m4 4V4"/>
-            </svg>
-            <span>匯出</span>
-          </button>
-          <button onclick="document.getElementById('importFileInput').click()" class="px-2.5 py-2 rounded-xl bg-slate-800 hover:bg-slate-700 active:bg-slate-600 border border-slate-700 text-xs font-medium text-slate-200 flex items-center gap-1 transition">
-            <svg class="w-3.5 h-3.5 text-blue-400" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
-              <path stroke-linecap="round" stroke-linejoin="round" d="M4 16v1a3 3 0 003 3h10a3 3 0 003-3v-1m-4-8l-4-4m0 0L8 8m4-4v12"/>
-            </svg>
-            <span>匯入</span>
-          </button>
-        </div>
+        <!-- 右上角雙軌備份選單按鈕 -->
+        <button onclick="openBackupModal()" class="px-3 py-2 rounded-xl bg-slate-800 hover:bg-slate-700 active:bg-slate-600 border border-slate-700 text-xs font-semibold text-slate-100 flex items-center gap-1.5 transition shadow-sm">
+          <svg class="w-4 h-4 text-emerald-400" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+            <path stroke-linecap="round" stroke-linejoin="round" d="M4 7v10c0 2.21 3.582 4 8 4s8-1.79 8-4V7M4 7c0 2.21 3.582 4 8 4s8-1.79 8-4M4 7c0-2.21 3.582-4 8-4s8 1.79 8 4m0 5c0 2.21-3.582 4-8 4s-8-1.79-8-4"/>
+          </svg>
+          <span>備份 / 資料</span>
+        </button>
       </div>
     </header>
 
@@ -142,7 +155,10 @@
         <span class="text-xs font-semibold uppercase tracking-wider text-slate-400">
           我的訓練項目 (<span id="exerciseCount">0</span>)
         </span>
-        <span class="text-xs text-slate-500">點擊卡片開始紀錄</span>
+        <span class="text-[11px] text-slate-400 flex items-center gap-1">
+          <span class="inline-block px-1 py-0.5 rounded bg-slate-800 border border-slate-700 text-slate-300 leading-none">⋮⋮</span>
+          拖曳手把可排序
+        </span>
       </div>
 
       <div id="exerciseGrid" class="grid grid-cols-2 sm:grid-cols-3 gap-3.5">
@@ -187,7 +203,7 @@
     <main class="px-4 pt-4 pb-28 space-y-4">
       <!-- 項目大圖視覺區 (支援 PNG / JPG / GIF 動圖播放) -->
       <div class="relative w-full h-52 sm:h-64 rounded-2xl bg-cardbg border border-slate-700/80 overflow-hidden flex items-center justify-center shadow-inner">
-        <div id="detailImageContainer" class="w-full h-full flex items-center justify-center p-2">
+        <div id="detailImageContainer" onclick="triggerQuickImageUpload()" title="點擊更換圖片" class="w-full h-full flex items-center justify-center p-2 cursor-pointer">
           <!-- 動態放入圖片或預設 Emoji/SVG -->
         </div>
         <button onclick="triggerQuickImageUpload()" class="absolute bottom-3 right-3 px-3 py-1.5 rounded-full bg-slate-900/80 backdrop-blur border border-slate-600/80 text-xs text-slate-200 flex items-center gap-1.5 hover:bg-slate-800 transition">
@@ -197,6 +213,20 @@
           </svg>
           更換 PNG / GIF
         </button>
+      </div>
+
+      <!-- 動作說明與發力提醒區塊（置頂顯示，支援隨時編輯並自動存檔） -->
+      <div class="bg-cardbg rounded-2xl p-3.5 border border-slate-700/80 space-y-2">
+        <div class="flex items-center justify-between">
+          <div class="flex items-center gap-2 text-amber-400">
+            <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+              <path stroke-linecap="round" stroke-linejoin="round" d="M11 5H6a2 2 0 00-2 2v11a2 2 0 002 2h11a2 2 0 002-2v-5m-1.414-9.414a2 2 0 112.828 2.828L11.828 15H9v-2.828l8.586-8.586z"/>
+            </svg>
+            <span class="text-xs font-bold tracking-wide">動作說明與發力提醒</span>
+          </div>
+          <span id="descSaveStatus" class="text-[11px] text-slate-500">離開輸入框自動儲存</span>
+        </div>
+        <textarea id="exerciseDescInput" rows="2" onchange="saveExerciseDescription()" placeholder="例如：椅背高度調到第 4 格、握距寬握、肩胛骨下沉夾緊、下放慢 3 秒..." class="w-full bg-slate-900/90 border border-slate-700 rounded-xl px-3 py-2 text-slate-200 placeholder-slate-500 focus:outline-none focus:border-amber-400 resize-y leading-relaxed"></textarea>
       </div>
 
       <!-- 日期選擇器 -->
@@ -243,7 +273,7 @@
           <svg class="w-5 h-5" fill="none" stroke="currentColor" stroke-width="2.5" viewBox="0 0 24 24">
             <path stroke-linecap="round" stroke-linejoin="round" d="M12 4v16m8-8H4"/>
           </svg>
-          <span>新增一組（自動複製上一組）</span>
+          <span>新增一組（只複製磅數）</span>
         </button>
       </section>
 
@@ -320,6 +350,83 @@
     </div>
   </div>
 
+  <!-- ==================== 彈窗：雙軌備份與資料管理 (CSV / JSON) ==================== -->
+  <div id="backupModal" class="fixed inset-0 z-50 hidden items-center justify-center p-4 bg-black/75 backdrop-blur-sm">
+    <div class="w-full max-w-md bg-cardbg rounded-3xl border border-slate-700 shadow-2xl overflow-hidden">
+      <div class="px-5 py-4 border-b border-slate-700/80 flex items-center justify-between">
+        <div>
+          <h3 class="text-base font-bold text-white">備份與資料管理</h3>
+          <p class="text-[11px] text-slate-400 mt-0.5">選擇 Excel 表格編輯，或完整系統備份</p>
+        </div>
+        <button onclick="closeBackupModal()" class="p-1.5 rounded-full text-slate-400 hover:bg-slate-700 hover:text-white">
+          <svg class="w-5 h-5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+            <path stroke-linecap="round" stroke-linejoin="round" d="M6 18L18 6M6 6l12 12"/>
+          </svg>
+        </button>
+      </div>
+
+      <div class="p-5 space-y-4">
+        <!-- 軌道 1：CSV 表格 (Excel 編輯 / 新增舊紀錄) -->
+        <div class="p-4 rounded-2xl bg-slate-900/70 border border-slate-700/80 space-y-3">
+          <div class="flex items-start justify-between gap-2">
+            <div>
+              <h4 class="text-sm font-bold text-emerald-400 flex items-center gap-1.5">
+                <span>1. 訓練紀錄（CSV 表格）</span>
+              </h4>
+              <p class="text-xs text-slate-400 mt-1 leading-relaxed">
+                純文字表格（含 UTF-8 BOM，Excel 開啟不亂碼）。適合在電腦上批量編輯或補登歷史紀錄。
+              </p>
+            </div>
+          </div>
+          <div class="grid grid-cols-2 gap-2.5">
+            <button onclick="exportCSV()" class="py-2.5 px-3 rounded-xl bg-emerald-500/15 hover:bg-emerald-500/25 border border-emerald-500/30 text-emerald-300 text-xs font-bold flex items-center justify-center gap-1.5 transition">
+              <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+                <path stroke-linecap="round" stroke-linejoin="round" d="M4 16v1a3 3 0 003 3h10a3 3 0 003-3v-1m-4-4l-4 4m0 0l-4-4m4 4V4"/>
+              </svg>
+              匯出 CSV
+            </button>
+            <button onclick="document.getElementById('importCsvInput').click()" class="py-2.5 px-3 rounded-xl bg-slate-800 hover:bg-slate-700 border border-slate-600 text-slate-100 text-xs font-bold flex items-center justify-center gap-1.5 transition">
+              <svg class="w-4 h-4 text-emerald-400" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+                <path stroke-linecap="round" stroke-linejoin="round" d="M4 16v1a3 3 0 003 3h10a3 3 0 003-3v-1m-4-8l-4-4m0 0L8 8m4-4v12"/>
+              </svg>
+              匯入 CSV
+            </button>
+          </div>
+        </div>
+
+        <!-- 軌道 2：JSON 完整備份 (含圖片與設定) -->
+        <div class="p-4 rounded-2xl bg-slate-900/70 border border-slate-700/80 space-y-3">
+          <div>
+            <h4 class="text-sm font-bold text-blue-400 flex items-center gap-1.5">
+              <span>2. 完整備份（JSON 格式）</span>
+            </h4>
+            <p class="text-xs text-slate-400 mt-1 leading-relaxed">
+              包含所有項目順序、動作說明、自訂 PNG/GIF 圖片與全部訓練紀錄。適合換手機或完整還原（匯入會覆蓋現有資料）。
+            </p>
+          </div>
+          <div class="grid grid-cols-2 gap-2.5">
+            <button onclick="exportBackup()" class="py-2.5 px-3 rounded-xl bg-blue-500/15 hover:bg-blue-500/25 border border-blue-500/30 text-blue-300 text-xs font-bold flex items-center justify-center gap-1.5 transition">
+              <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+                <path stroke-linecap="round" stroke-linejoin="round" d="M4 16v1a3 3 0 003 3h10a3 3 0 003-3v-1m-4-4l-4 4m0 0l-4-4m4 4V4"/>
+              </svg>
+              匯出 JSON
+            </button>
+            <button onclick="document.getElementById('importFileInput').click()" class="py-2.5 px-3 rounded-xl bg-slate-800 hover:bg-slate-700 border border-slate-600 text-slate-100 text-xs font-bold flex items-center justify-center gap-1.5 transition">
+              <svg class="w-4 h-4 text-blue-400" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+                <path stroke-linecap="round" stroke-linejoin="round" d="M4 16v1a3 3 0 003 3h10a3 3 0 003-3v-1m-4-8l-4-4m0 0L8 8m4-4v12"/>
+              </svg>
+              匯入 JSON
+            </button>
+          </div>
+        </div>
+      </div>
+
+      <div class="px-5 py-3.5 bg-slate-900/60 border-t border-slate-700/80 flex justify-end">
+        <button type="button" onclick="closeBackupModal()" class="px-5 py-2 rounded-xl bg-slate-800 hover:bg-slate-700 text-slate-200 text-sm font-semibold transition">關閉</button>
+      </div>
+    </div>
+  </div>
+
   <script>
     // ==================== 全域常數與預設資料 ====================
     const DB_NAME = 'GymLogDB';
@@ -351,6 +458,7 @@
     let modalTempImage = null; // 暫存彈窗內選擇的圖片 DataURL
     let modalImageChanged = false;
     let toastTimer = null;
+    let sortableInstance = null;
 
     // ==================== 工具函式 ====================
     function getTodayString() {
@@ -495,11 +603,16 @@
       grid.innerHTML = exercises.map(ex => {
         const summary = getLatestSummaryForExercise(ex.id);
         const mediaHtml = ex.customImage
-          ? `<img src="${ex.customImage}" alt="${escapeHtml(ex.name)}" class="w-full h-full object-cover">`
-          : `<span class="text-5xl select-none">${ex.emoji || '🏋️'}</span>`;
+          ? `<img src="${ex.customImage}" alt="${escapeHtml(ex.name)}" class="w-full h-full object-cover pointer-events-none">`
+          : `<span class="text-5xl select-none pointer-events-none">${ex.emoji || '🏋️'}</span>`;
 
         return `
-          <div onclick="openDetailView('${ex.id}')" class="tap-card relative bg-cardbg rounded-2xl border border-slate-700/80 overflow-hidden shadow-md flex flex-col cursor-pointer hover:border-emerald-500/50 transition">
+          <div data-id="${ex.id}" onclick="openDetailView('${ex.id}')" class="tap-card relative bg-cardbg rounded-2xl border border-slate-700/80 overflow-hidden shadow-md flex flex-col cursor-pointer hover:border-emerald-500/50 transition">
+            <!-- 左上角拖曳手把 (支援手機觸控與滑鼠) -->
+            <div onclick="event.stopPropagation()" title="拖曳調整順序" class="drag-handle absolute top-2 left-2 z-10 w-8 h-8 rounded-full bg-slate-900/75 backdrop-blur border border-slate-600/80 flex items-center justify-center text-slate-300 hover:text-emerald-400 cursor-grab active:cursor-grabbing select-none">
+              <span class="text-sm font-bold leading-none tracking-tighter">⋮⋮</span>
+            </div>
+
             <!-- 右上角編輯小按鈕 -->
             <button onclick="event.stopPropagation(); openExerciseModal('${ex.id}')" title="編輯項目" class="absolute top-2 right-2 z-10 w-8 h-8 rounded-full bg-slate-900/75 backdrop-blur border border-slate-600/80 flex items-center justify-center text-slate-300 hover:text-emerald-400 active:scale-90 transition">
               <svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
@@ -520,6 +633,38 @@
           </div>
         `;
       }).join('');
+
+      // 初始化或重新綁定 SortableJS 拖曳排序
+      initSortable();
+    }
+
+    function initSortable() {
+      const grid = document.getElementById('exerciseGrid');
+      if (!grid || typeof Sortable === 'undefined') return;
+      if (sortableInstance) {
+        sortableInstance.destroy();
+      }
+      sortableInstance = new Sortable(grid, {
+        handle: '.drag-handle',
+        animation: 180,
+        ghostClass: 'sortable-ghost',
+        chosenClass: 'sortable-chosen',
+        onEnd: async () => {
+          const orderedIds = Array.from(grid.children).map(el => el.getAttribute('data-id'));
+          const map = new Map(exercises.map(ex => [ex.id, ex]));
+          const newList = [];
+          for (let i = 0; i < orderedIds.length; i++) {
+            const ex = map.get(orderedIds[i]);
+            if (ex) {
+              ex.order = i + 1;
+              await dbPut('exercises', ex);
+              newList.push(ex);
+            }
+          }
+          exercises = newList;
+          showToast('順序已儲存');
+        }
+      });
     }
 
     // ==================== 視圖切換 ====================
@@ -562,9 +707,22 @@
         imgContainer.innerHTML = `<span class="text-7xl select-none">${ex.emoji || '🏋️'}</span>`;
       }
 
+      // 填入「動作說明與發力提醒」
+      document.getElementById('exerciseDescInput').value = ex.description || '';
+      document.getElementById('descSaveStatus').textContent = '離開輸入框自動儲存';
+
       renderLastWorkoutBanner();
       renderSetsList();
       renderHistoryList();
+    }
+
+    async function saveExerciseDescription() {
+      const ex = exercises.find(e => e.id === currentExerciseId);
+      if (!ex) return;
+      ex.description = document.getElementById('exerciseDescInput').value;
+      await dbPut('exercises', ex);
+      document.getElementById('descSaveStatus').textContent = '✓ 已儲存';
+      showToast('說明已儲存');
     }
 
     function setTodayDate() {
@@ -621,7 +779,10 @@
       const container = document.getElementById('setsContainer');
       const daySets = logs
         .filter(l => l.exerciseId === currentExerciseId && l.date === currentDate)
-        .sort((a, b) => (a.createdAt || 0) - (b.createdAt || 0));
+        .sort((a, b) => {
+          const diff = (a.createdAt || 0) - (b.createdAt || 0);
+          return diff !== 0 ? diff : a.id.localeCompare(b.id);
+        });
 
       document.getElementById('setsCountBadge').textContent = `${daySets.length} 組`;
 
@@ -685,18 +846,18 @@
     async function addNewSet() {
       const daySets = logs
         .filter(l => l.exerciseId === currentExerciseId && l.date === currentDate)
+    // 新增一組（修改 #1：只自動複製上一組的磅數，次數與備註清空）
+    async function addNewSet() {
+      const daySets = logs
+        .filter(l => l.exerciseId === currentExerciseId && l.date === currentDate)
         .sort((a, b) => (a.createdAt || 0) - (b.createdAt || 0));
 
       let defaultWeight = '';
-      let defaultReps = '';
-      let defaultNote = '';
 
       if (daySets.length > 0) {
-        // 複製當天上一組
+        // 僅複製當天上一組的磅數，次數與備註保持空白
         const prev = daySets[daySets.length - 1];
-        defaultWeight = prev.weight;
-        defaultReps = prev.reps;
-        defaultNote = prev.note;
+        defaultWeight = prev.weight || '';
       } else {
         // 若當天還沒有組數，嘗試帶入最近一次歷史紀錄的第一組重量作為起點
         const hist = logs
@@ -712,8 +873,8 @@
         exerciseId: currentExerciseId,
         date: currentDate,
         weight: defaultWeight,
-        reps: defaultReps,
-        note: defaultNote,
+        reps: '',
+        note: '',
         createdAt: Date.now()
       };
 
@@ -769,178 +930,210 @@
       }
 
       list.innerHTML = sortedDates.map(date => {
-        const sets = grouped[date].sort((a, b) => (a.createdAt || 0) - (b.createdAt || 0));
-        const isCurrent = date === currentDate;
+        const daySets = grouped[date].sort((a, b) => (a.createdAt || 0) - (b.createdAt || 0));
+        const setsHtml = daySets.map((s, idx) => {
+          const w = s.weight ? `${escapeHtml(s.weight)} lbs` : '- lbs';
+          const r = s.reps ? `${escapeHtml(s.reps)} 下` : '';
+          const n = s.note ? `<span class="text-slate-400">(${escapeHtml(s.note)})</span>` : '';
+          return `<div class="text-xs text-slate-300 flex items-center gap-2">
+            <span class="text-emerald-400 font-bold">#${idx + 1}</span>
+            <span class="font-semibold text-white">${w}</span>
+            ${r ? `<span>× ${r}</span>` : ''}
+            ${n}
+          </div>`;
+        }).join('');
+
         return `
-          <div onclick="jumpToHistoryDate('${date}')" class="cursor-pointer rounded-2xl p-3.5 border transition ${
-            isCurrent ? 'bg-emerald-500/10 border-emerald-500/40' : 'bg-cardbg border-slate-700/70 hover:border-slate-500'
-          }">
+          <div onclick="jumpToDate('${date}')" class="bg-cardbg/70 hover:bg-slate-800 border border-slate-700/70 rounded-xl p-3 cursor-pointer transition">
             <div class="flex items-center justify-between mb-1.5">
-              <span class="text-sm font-bold ${isCurrent ? 'text-emerald-400' : 'text-white'}">${date} ${isCurrent ? '(目前)' : ''}</span>
-              <span class="text-xs text-slate-400">${sets.length} 組 ›</span>
+              <span class="text-xs font-bold text-blue-400">${date}</span>
+              <span class="text-[11px] text-slate-400">${daySets.length} 組 • 點擊查看</span>
             </div>
-            <div class="space-y-1">
-              ${sets.map((s, i) => `
-                <div class="text-xs text-slate-300 flex items-center gap-2">
-                  <span class="text-slate-500">#${i + 1}</span>
-                  <span class="font-semibold text-white">${escapeHtml(s.weight || '-')} lbs</span>
-                  ${s.reps ? `<span>× ${escapeHtml(s.reps)}</span>` : ''}
-                  ${s.note ? `<span class="text-slate-400 truncate">(${escapeHtml(s.note)})</span>` : ''}
-                </div>
-              `).join('')}
-            </div>
+            <div class="space-y-1">${setsHtml}</div>
           </div>
         `;
       }).join('');
     }
 
-    function jumpToHistoryDate(date) {
+    function jumpToDate(date) {
       currentDate = date;
-      document.getElementById('workoutDateInput').value = date;
+      document.getElementById('workoutDateInput').value = currentDate;
       renderDetailView();
       window.scrollTo({ top: 0, behavior: 'smooth' });
-      showToast(`已切換至 ${date}`);
     }
 
-    // ==================== 快速更換圖片 (內頁捷徑) ====================
-    function triggerQuickImageUpload() {
-      document.getElementById('quickImageInput').value = '';
-      document.getElementById('quickImageInput').click();
-    }
-
-    document.getElementById('quickImageInput').addEventListener('change', async (e) => {
-      const file = e.target.files[0];
-      if (!file || !currentExerciseId) return;
-      try {
-        const dataUrl = await fileToDataURL(file);
-        const ex = exercises.find(item => item.id === currentExerciseId);
-        if (ex) {
-          ex.customImage = dataUrl;
-          await dbPut('exercises', ex);
-          renderDetailView();
-          showToast('已更換圖片');
-        }
-      } catch (err) {
-        showToast('圖片讀取失敗', true);
-      }
-    });
-
-    // ==================== 項目新增 / 編輯彈窗 ====================
-    function openExerciseModal(exerciseId = null) {
-      editingExerciseId = exerciseId;
-      modalImageChanged = false;
-      const modal = document.getElementById('exerciseModal');
-      const titleEl = document.getElementById('modalTitle');
-      const nameInput = document.getElementById('modalExerciseName');
-      const deleteBtn = document.getElementById('modalDeleteBtn');
-
-      if (exerciseId) {
-        const ex = exercises.find(e => e.id === exerciseId);
-        titleEl.textContent = '編輯健身項目';
-        nameInput.value = ex.name;
-        modalTempImage = ex.customImage;
-        deleteBtn.classList.remove('hidden');
-        renderModalPreview(modalTempImage, ex.emoji);
-      } else {
-        titleEl.textContent = '新增健身項目';
-        nameInput.value = '';
-        modalTempImage = null;
-        deleteBtn.classList.add('hidden');
-        renderModalPreview(null, '🏋️');
-      }
-
+    // ==================== 雙軌匯出 / 匯入 (CSV + JSON) ====================
+    function openBackupModal() {
+      const modal = document.getElementById('backupModal');
       modal.classList.remove('hidden');
       modal.classList.add('flex');
     }
 
-    function closeExerciseModal() {
-      const modal = document.getElementById('exerciseModal');
+    function closeBackupModal() {
+      const modal = document.getElementById('backupModal');
       modal.classList.add('hidden');
       modal.classList.remove('flex');
     }
 
-    function renderModalPreview(imgDataUrl, emoji = '🏋️') {
-      const preview = document.getElementById('modalImagePreview');
-      if (imgDataUrl) {
-        preview.innerHTML = `<img src="${imgDataUrl}" class="w-full h-full object-cover">`;
-      } else {
-        preview.innerHTML = `<span class="text-4xl">${emoji || '🏋️'}</span>`;
+    function csvEscape(val) {
+      const str = String(val === undefined || val === null ? '' : val);
+      if (str.includes(',') || str.includes('"') || str.includes('\n')) {
+        return '"' + str.replace(/"/g, '""') + '"';
       }
+      return str;
     }
 
-    async function handleModalImageSelect(e) {
-      const file = e.target.files[0];
-      if (!file) return;
-      try {
-        modalTempImage = await fileToDataURL(file);
-        modalImageChanged = true;
-        renderModalPreview(modalTempImage);
-      } catch (err) {
-        showToast('圖片讀取失敗', true);
-      }
-    }
-
-    function resetModalImageToDefault() {
-      modalTempImage = null;
-      modalImageChanged = true;
-      const ex = editingExerciseId ? exercises.find(e => e.id === editingExerciseId) : null;
-      renderModalPreview(null, ex ? ex.emoji : '🏋️');
-    }
-
-    async function saveExerciseFromModal() {
-      const name = document.getElementById('modalExerciseName').value.trim();
-      if (!name) {
-        showToast('請輸入項目名稱', true);
-        return;
-      }
-
-      if (editingExerciseId) {
-        const ex = exercises.find(e => e.id === editingExerciseId);
-        ex.name = name;
-        if (modalImageChanged) {
-          ex.customImage = modalTempImage;
+    // 解析單行 CSV（支援雙引號包覆與跳脫）
+    function parseCSVLine(line) {
+      const result = [];
+      let current = '';
+      let inQuotes = false;
+      for (let i = 0; i < line.length; i++) {
+        const ch = line[i];
+        if (ch === '"') {
+          if (inQuotes && line[i + 1] === '"') {
+            current += '"';
+            i++;
+          } else {
+            inQuotes = !inQuotes;
+          }
+        } else if (ch === ',' && !inQuotes) {
+          result.push(current);
+          current = '';
+        } else {
+          current += ch;
         }
-        await dbPut('exercises', ex);
-        showToast('項目已更新');
-      } else {
-        const newEx = {
-          id: generateId('ex'),
-          name,
-          emoji: '🏋️',
-          customImage: modalTempImage,
-          order: exercises.length + 1
-        };
-        await dbPut('exercises', newEx);
-        exercises.push(newEx);
-        showToast('已新增項目');
       }
-
-      closeExerciseModal();
-      renderHomeGrid();
+      result.push(current);
+      return result;
     }
 
-    async function deleteCurrentModalExercise() {
-      if (!editingExerciseId) return;
-      const ex = exercises.find(e => e.id === editingExerciseId);
-      // 刪除該項目與其底下所有訓練紀錄
-      await dbDelete('exercises', editingExerciseId);
-      const relatedLogs = logs.filter(l => l.exerciseId === editingExerciseId);
-      for (const l of relatedLogs) {
-        await dbDelete('logs', l.id);
+    function exportCSV() {
+      try {
+        const exMap = new Map(exercises.map(ex => [ex.id, ex.name]));
+        // 依日期升序、建立時間升序排列
+        const sortedLogs = [...logs].sort((a, b) => {
+          if (a.date !== b.date) return a.date.localeCompare(b.date);
+          if (a.exerciseId !== b.exerciseId) return a.exerciseId.localeCompare(b.exerciseId);
+          return (a.createdAt || 0) - (b.createdAt || 0);
+        });
+
+        const groupCounters = {};
+        const rows = [['日期', '項目名稱', '組數', '磅數', '次數', '備註']];
+
+        for (const l of sortedLogs) {
+          const exName = exMap.get(l.exerciseId) || '未知項目';
+          const key = `${l.date}__${l.exerciseId}`;
+          groupCounters[key] = (groupCounters[key] || 0) + 1;
+          rows.push([
+            l.date,
+            exName,
+            groupCounters[key],
+            l.weight || '',
+            l.reps || '',
+            l.note || ''
+          ]);
+        }
+
+        // 加上 UTF-8 BOM (\uFEFF)，避免 Windows Excel 開啟中文亂碼
+        const csvContent = '\uFEFF' + rows.map(r => r.map(csvEscape).join(',')).join('\r\n');
+        const blob = new Blob([csvContent], { type: 'text/csv;charset=utf-8;' });
+        const url = URL.createObjectURL(blob);
+        const a = document.createElement('a');
+        a.href = url;
+        a.download = `GymLog_Records_${getTodayString()}.csv`;
+        document.body.appendChild(a);
+        a.click();
+        document.body.removeChild(a);
+        URL.revokeObjectURL(url);
+        closeBackupModal();
+        showToast('CSV 表格匯出成功');
+      } catch (err) {
+        console.error(err);
+        showToast('CSV 匯出失敗', true);
       }
-      exercises = exercises.filter(e => e.id !== editingExerciseId);
-      logs = logs.filter(l => l.exerciseId !== editingExerciseId);
-      closeExerciseModal();
-      renderHomeGrid();
-      showToast(`已刪除「${ex ? ex.name : '項目'}」`);
     }
 
-    // ==================== 匯出 / 匯入 JSON 備份 ====================
+    document.getElementById('importCsvInput').addEventListener('change', async (e) => {
+      const file = e.target.files[0];
+      e.target.value = '';
+      if (!file) return;
+
+      try {
+        const rawText = await file.text();
+        // 移除可能存在的 UTF-8 BOM
+        const text = rawText.replace(/^\uFEFF/, '');
+        const lines = text.split(/\r?\n/).filter(line => line.trim() !== '');
+        if (lines.length < 2) {
+          showToast('CSV 檔案沒有資料列', true);
+          return;
+        }
+
+        let importedCount = 0;
+        let createdExCount = 0;
+        const baseTime = Date.now();
+
+        for (let i = 1; i < lines.length; i++) {
+          const cols = parseCSVLine(lines[i]);
+          if (cols.length < 2) continue;
+
+          const dateRaw = (cols[0] || '').trim();
+          const exName = (cols[1] || '').trim();
+          if (!dateRaw || !exName) continue;
+
+          // 正規化日期格式 (2026/12/22 -> 2026-12-22)
+          const date = dateRaw.replace(/\//g, '-');
+          const setNum = parseInt(cols[2], 10) || i;
+          const weight = (cols[3] || '').trim();
+          const reps = (cols[4] || '').trim();
+          const note = (cols[5] || '').trim();
+
+          // 比對項目名稱（忽略大小寫），若不存在則自動建立
+          let ex = exercises.find(item => item.name.trim().toLowerCase() === exName.toLowerCase());
+          if (!ex) {
+            ex = {
+              id: generateId('ex'),
+              name: exName,
+              emoji: '🏋️',
+              customImage: null,
+              description: '',
+              order: exercises.length + 1
+            };
+            await dbPut('exercises', ex);
+            exercises.push(ex);
+            createdExCount++;
+          }
+
+          const newLog = {
+            id: generateId('log'),
+            exerciseId: ex.id,
+            date,
+            weight,
+            reps,
+            note,
+            // 利用 setNum 確保同日組數順序正確
+            createdAt: baseTime + i + setNum * 10
+          };
+          await dbPut('logs', newLog);
+          logs.push(newLog);
+          importedCount++;
+        }
+
+        exercises.sort((a, b) => (a.order || 999) - (b.order || 999));
+        renderHomeGrid();
+        closeBackupModal();
+        showToast(`匯入 ${importedCount} 筆紀錄${createdExCount ? `（新增 ${createdExCount} 項目）` : ''}`);
+      } catch (err) {
+        console.error(err);
+        showToast('CSV 匯入失敗，請確認格式', true);
+      }
+    });
+
     async function exportBackup() {
       try {
         const payload = {
           app: 'GymLogPWA',
-          version: 1,
+          version: 2,
           exportedAt: new Date().toISOString(),
           exercises,
           logs
@@ -954,7 +1147,8 @@
         a.click();
         document.body.removeChild(a);
         URL.revokeObjectURL(url);
-        showToast('備份匯出成功');
+        closeBackupModal();
+        showToast('JSON 完整備份匯出成功');
       } catch (err) {
         console.error(err);
         showToast('匯出失敗', true);
@@ -988,6 +1182,7 @@
         exercises = data.exercises.sort((a, b) => (a.order || 999) - (b.order || 999));
         logs = data.logs;
         renderHomeGrid();
+        closeBackupModal();
         showToast(`還原成功（${exercises.length} 項）`);
       } catch (err) {
         console.error(err);
