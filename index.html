@@ -231,21 +231,26 @@
       </div>
 
       <section>
-        <div class="flex items-center justify-between mb-2.5 px-1">
+        <div class="flex items-center justify-between mb-2.5 px-1 gap-2">
           <h3 class="text-sm font-bold text-white flex items-center gap-2">
             <span>組數紀錄</span>
             <span id="setsCountBadge" class="px-2 py-0.5 text-xs rounded-full bg-slate-800 text-emerald-400 border border-slate-700">0 組</span>
           </h3>
-          <span class="text-xs text-slate-400">編輯後自動儲存</span>
+          <button onclick="openFieldsModal()" class="px-2.5 py-1.5 rounded-xl bg-slate-800 hover:bg-slate-700 active:bg-slate-600 border border-slate-600 text-xs font-semibold text-emerald-400 flex items-center gap-1 transition">
+            <svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+              <path stroke-linecap="round" stroke-linejoin="round" d="M12 6V4m0 2a2 2 0 100 4m0-4a2 2 0 110 4m-6 8a2 2 0 100-4m0 4a2 2 0 110-4m0 4v2m0-6V4m6 6v10m6-2a2 2 0 100-4m0 4a2 2 0 110-4m0 4v2m0-6V4"/>
+            </svg>
+            <span>管理欄位</span>
+          </button>
         </div>
 
         <div id="setsContainer" class="space-y-3"></div>
 
-        <button onclick="addNewSet()" class="mt-4 w-full py-4 rounded-2xl bg-accent hover:bg-accentHover active:scale-[0.98] text-slate-950 font-bold text-base shadow-lg shadow-emerald-500/20 flex items-center justify-center gap-2 transition">
+        <button id="addSetBtn" onclick="addNewSet()" class="mt-4 w-full py-4 rounded-2xl bg-accent hover:bg-accentHover active:scale-[0.98] text-slate-950 font-bold text-base shadow-lg shadow-emerald-500/20 flex items-center justify-center gap-2 transition">
           <svg class="w-5 h-5" fill="none" stroke="currentColor" stroke-width="2.5" viewBox="0 0 24 24">
             <path stroke-linecap="round" stroke-linejoin="round" d="M12 4v16m8-8H4"/>
           </svg>
-          <span>新增一組（只複製磅數）</span>
+          <span id="addSetBtnText">新增一組（只複製磅數）</span>
         </button>
       </section>
 
@@ -315,6 +320,47 @@
     </div>
   </div>
 
+  <!-- ==================== 彈窗：管理自訂欄位 ==================== -->
+  <div id="fieldsModal" class="fixed inset-0 z-50 hidden items-center justify-center p-4 bg-black/75 backdrop-blur-sm">
+    <div class="w-full max-w-md bg-cardbg rounded-3xl border border-slate-700 shadow-2xl overflow-hidden flex flex-col max-h-[85vh]">
+      <div class="px-5 py-4 border-b border-slate-700/80 flex items-center justify-between shrink-0">
+        <div>
+          <h3 class="text-base font-bold text-white">管理組別記錄欄位</h3>
+          <p id="fieldsModalSubtitle" class="text-[11px] text-slate-400 mt-0.5">只影響目前這個項目</p>
+        </div>
+        <button onclick="closeFieldsModal()" class="p-1.5 rounded-full text-slate-400 hover:bg-slate-700 hover:text-white">
+          <svg class="w-5 h-5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+            <path stroke-linecap="round" stroke-linejoin="round" d="M6 18L18 6M6 6l12 12"/>
+          </svg>
+        </button>
+      </div>
+
+      <div class="p-5 overflow-y-auto space-y-3 flex-1">
+        <div id="fieldsEditorList" class="space-y-2.5"></div>
+
+        <button type="button" onclick="addFieldEditorRow()" class="w-full py-2.5 rounded-xl border border-dashed border-emerald-500/50 text-emerald-400 hover:bg-emerald-500/10 text-xs font-bold flex items-center justify-center gap-1.5 transition">
+          <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2.5" viewBox="0 0 24 24">
+            <path stroke-linecap="round" stroke-linejoin="round" d="M12 4v16m8-8H4"/>
+          </svg>
+          新增一個記錄欄位
+        </button>
+
+        <div class="pt-2 border-t border-slate-800/80">
+          <p class="text-[11px] text-slate-500 mb-2">快速套用範本：</p>
+          <div class="flex flex-wrap gap-2">
+            <button type="button" onclick="applyFieldTemplate('strength')" class="px-2.5 py-1.5 rounded-lg bg-slate-800 hover:bg-slate-700 border border-slate-700 text-[11px] font-semibold text-slate-300">重訓預設（重量／次數）</button>
+            <button type="button" onclick="applyFieldTemplate('running')" class="px-2.5 py-1.5 rounded-lg bg-slate-800 hover:bg-slate-700 border border-slate-700 text-[11px] font-semibold text-emerald-300">跑步有氧（5 格）</button>
+          </div>
+        </div>
+      </div>
+
+      <div class="px-5 py-4 bg-slate-900/60 border-t border-slate-700/80 flex items-center justify-end gap-2 shrink-0">
+        <button type="button" onclick="closeFieldsModal()" class="px-4 py-2.5 rounded-xl bg-slate-800 hover:bg-slate-700 text-slate-300 text-sm font-semibold transition">取消</button>
+        <button type="button" onclick="saveFieldsFromModal()" class="px-5 py-2.5 rounded-xl bg-accent hover:bg-accentHover text-slate-950 text-sm font-bold transition">儲存欄位</button>
+      </div>
+    </div>
+  </div>
+
   <!-- ==================== 彈窗：雙軌備份與資料管理 (CSV / JSON) ==================== -->
   <div id="backupModal" class="fixed inset-0 z-50 hidden items-center justify-center p-4 bg-black/75 backdrop-blur-sm">
     <div class="w-full max-w-md bg-cardbg rounded-3xl border border-slate-700 shadow-2xl overflow-hidden">
@@ -335,7 +381,7 @@
           <div>
             <h4 class="text-sm font-bold text-emerald-400">1. 訓練紀錄（CSV 表格）</h4>
             <p class="text-xs text-slate-400 mt-1 leading-relaxed">
-              純文字表格（含 UTF-8 BOM，Excel 開啟不亂碼）。適合在電腦上批量編輯或補登歷史紀錄。
+              純文字表格（含 UTF-8 BOM，Excel 開啟不亂碼）。自訂欄位會自動整合至備註欄方便檢視。
             </p>
           </div>
           <div class="grid grid-cols-2 gap-2.5">
@@ -352,7 +398,7 @@
           <div>
             <h4 class="text-sm font-bold text-blue-400">2. 完整備份（JSON 格式）</h4>
             <p class="text-xs text-slate-400 mt-1 leading-relaxed">
-              包含所有項目順序、動作說明、自訂 PNG/GIF 圖片與全部訓練紀錄。適合換手機或完整還原（匯入會覆蓋現有資料）。
+              包含項目順序、自訂欄位設定、動作說明、自訂 PNG/GIF 圖片與全部訓練紀錄（匯入會覆蓋現有資料）。
             </p>
           </div>
           <div class="grid grid-cols-2 gap-2.5">
@@ -376,6 +422,14 @@
     const DB_NAME = 'GymLogDB';
     const DB_VERSION = 1;
 
+    const DEFAULT_RUNNING_FIELDS = [
+      { key: 'speed', label: '速度', unit: 'km/h', placeholder: '例如 4.6', inputmode: 'decimal' },
+      { key: 'duration', label: '時間', unit: '分', placeholder: '例如 20', inputmode: 'decimal' },
+      { key: 'distance', label: '距離', unit: '公里', placeholder: '例如 1.5', inputmode: 'decimal' },
+      { key: 'incline', label: '斜坡角度', unit: '度', placeholder: '例如 15', inputmode: 'decimal' },
+      { key: 'heartRate', label: '心率', unit: 'bpm', placeholder: '例如 157', inputmode: 'numeric' }
+    ];
+
     const DEFAULT_EXERCISES = [
       { id: 'ex_1', name: 'Triceps press', emoji: '💪', customImage: null, description: '', order: 1 },
       { id: 'ex_2', name: 'shoulder press', emoji: '🏋️', customImage: null, description: '', order: 2 },
@@ -389,7 +443,7 @@
       { id: 'ex_10', name: 'Rotary Torso', emoji: '🔄', customImage: null, description: '', order: 10 },
       { id: 'ex_11', name: 'Assisted Pull-Up Machine', emoji: '🧗', customImage: null, description: '', order: 11 },
       { id: 'ex_12', name: 'Prone Leg Curl', emoji: '⚡', customImage: null, description: '', order: 12 },
-      { id: 'ex_13', name: 'Treadmill Running', emoji: '🏃', customImage: null, description: '', order: 13 }
+      { id: 'ex_13', name: 'Treadmill Running', emoji: '🏃', customImage: null, description: '', order: 13, customFields: DEFAULT_RUNNING_FIELDS }
     ];
 
     let db = null;
@@ -402,6 +456,7 @@
     let modalImageChanged = false;
     let toastTimer = null;
     let sortableInstance = null;
+    let tempCustomFields = [];
 
     function getTodayString() {
       const now = new Date();
@@ -498,6 +553,10 @@
       });
     }
 
+    function hasCustomFields(ex) {
+      return ex && Array.isArray(ex.customFields) && ex.customFields.length > 0;
+    }
+
     async function initApp() {
       try {
         db = await openDB();
@@ -508,7 +567,21 @@
           for (const ex of DEFAULT_EXERCISES) {
             await dbPut('exercises', ex);
           }
-          exercises = [...DEFAULT_EXERCISES];
+          exercises = DEFAULT_EXERCISES.map(ex => ({
+            ...ex,
+            customFields: ex.customFields ? ex.customFields.map(f => ({ ...f })) : undefined
+          }));
+        } else {
+          // 若舊版資料庫裡已經有 Treadmill Running 但尚未設定 customFields，自動補上預設 5 格
+          for (const ex of exercises) {
+            if (
+              (ex.id === 'ex_13' || (ex.name && ex.name.toLowerCase().includes('treadmill'))) &&
+              !Array.isArray(ex.customFields)
+            ) {
+              ex.customFields = DEFAULT_RUNNING_FIELDS.map(f => ({ ...f }));
+              await dbPut('exercises', ex);
+            }
+          }
         }
 
         exercises.sort((a, b) => (a.order || 999) - (b.order || 999));
@@ -519,7 +592,34 @@
       }
     }
 
+    function formatSetInlineSummary(ex, s) {
+      if (hasCustomFields(ex)) {
+        const cf = s.customValues || {};
+        const parts = [];
+        for (const f of ex.customFields) {
+          const v = cf[f.key];
+          if (v !== undefined && v !== '') {
+            parts.push(`${f.label} ${v}${f.unit ? ' ' + f.unit : ''}`);
+          }
+        }
+        // 相容舊紀錄 (尚未搬到 customValues 的舊欄位)
+        if (parts.length === 0) {
+          if (s.weight) parts.push(`${s.weight}`);
+          if (s.reps) parts.push(`${s.reps}`);
+        }
+        if (s.note) parts.push(`(${s.note})`);
+        return parts.join(' • ') || '未填寫數值';
+      } else {
+        const parts = [];
+        if (s.weight) parts.push(`${s.weight} lbs`);
+        if (s.reps) parts.push(`× ${s.reps} 下`);
+        if (s.note) parts.push(`(${s.note})`);
+        return parts.join(' ') || '- lbs';
+      }
+    }
+
     function getLatestSummaryForExercise(exerciseId) {
+      const ex = exercises.find(e => e.id === exerciseId);
       const exLogs = logs.filter(l => l.exerciseId === exerciseId);
       if (exLogs.length === 0) return '尚無紀錄';
 
@@ -530,6 +630,19 @@
 
       const latest = exLogs[0];
       const shortDate = latest.date.slice(5).replace('-', '/');
+
+      if (hasCustomFields(ex)) {
+        const firstField = ex.customFields[0];
+        const firstVal = latest.customValues ? latest.customValues[firstField.key] : '';
+        if (firstVal) {
+          return `${shortDate} • ${firstField.label} ${firstVal}${firstField.unit ? ' ' + firstField.unit : ''}`;
+        }
+        if (latest.weight) {
+          return `${shortDate} • ${latest.weight}`;
+        }
+        return shortDate;
+      }
+
       const weightText = latest.weight !== '' && latest.weight !== undefined ? `${latest.weight} lbs` : '';
       return `${shortDate}${weightText ? ' • ' + weightText : ''}`;
     }
@@ -639,6 +752,14 @@
       document.getElementById('exerciseDescInput').value = ex.description || '';
       document.getElementById('descSaveStatus').textContent = '離開輸入框自動儲存';
 
+      // 更新「新增一組」按鈕提示文字
+      const addBtnText = document.getElementById('addSetBtnText');
+      if (hasCustomFields(ex)) {
+        addBtnText.textContent = `新增一組（複製「${ex.customFields[0].label}」）`;
+      } else {
+        addBtnText.textContent = '新增一組（只複製磅數）';
+      }
+
       renderLastWorkoutBanner();
       renderSetsList();
       renderHistoryList();
@@ -668,6 +789,7 @@
     }
 
     function renderLastWorkoutBanner() {
+      const ex = exercises.find(e => e.id === currentExerciseId);
       const banner = document.getElementById('lastWorkoutBanner');
       const titleEl = document.getElementById('lastWorkoutTitle');
       const summaryEl = document.getElementById('lastWorkoutSummary');
@@ -686,14 +808,10 @@
 
       titleEl.textContent = `上次訓練參考（${lastDate}）`;
       summaryEl.innerHTML = lastDaySets.map((s, idx) => {
-        const w = s.weight ? `${escapeHtml(s.weight)} lbs` : '- lbs';
-        const r = s.reps ? `${escapeHtml(s.reps)} 下` : '';
-        const n = s.note ? `<span class="text-slate-400">(${escapeHtml(s.note)})</span>` : '';
-        return `<div class="flex items-center gap-2 text-xs">
-          <span class="px-1.5 py-0.5 rounded bg-blue-500/20 text-blue-300 font-bold">#${idx + 1}</span>
-          <span class="font-semibold text-white">${w}</span>
-          ${r ? `<span class="text-slate-300">× ${r}</span>` : ''}
-          ${n}
+        const text = formatSetInlineSummary(ex, s);
+        return `<div class="flex items-start gap-2 text-xs">
+          <span class="px-1.5 py-0.5 rounded bg-blue-500/20 text-blue-300 font-bold shrink-0">#${idx + 1}</span>
+          <span class="font-medium text-slate-100 leading-relaxed">${escapeHtml(text)}</span>
         </div>`;
       }).join('');
 
@@ -701,6 +819,7 @@
     }
 
     function renderSetsList() {
+      const ex = exercises.find(e => e.id === currentExerciseId);
       const container = document.getElementById('setsContainer');
       const daySets = logs
         .filter(l => l.exerciseId === currentExerciseId && l.date === currentDate)
@@ -715,12 +834,67 @@
         container.innerHTML = `
           <div class="bg-cardbg/60 border border-dashed border-slate-700 rounded-2xl py-8 px-4 text-center">
             <p class="text-slate-400 text-sm mb-1">這天還沒有紀錄</p>
-            <p class="text-slate-500 text-xs">點擊下方「新增一組」開始記錄重量與次數</p>
+            <p class="text-slate-500 text-xs">點擊下方按鈕開始新增紀錄</p>
           </div>
         `;
         return;
       }
 
+      if (hasCustomFields(ex)) {
+        container.innerHTML = daySets.map((s, index) => {
+          const cf = s.customValues || {};
+          const fieldsHtml = ex.customFields.map(f => {
+            const labelText = f.unit ? `${f.label} (${f.unit})` : f.label;
+            const val = cf[f.key] !== undefined ? cf[f.key] : '';
+            const imode = f.inputmode || 'text';
+            const ph = f.placeholder || `輸入${f.label}`;
+            return `
+              <div>
+                <label class="block text-[11px] font-semibold text-slate-400 mb-1 truncate">${escapeHtml(labelText)}</label>
+                <input type="text" inputmode="${escapeHtml(imode)}" value="${escapeHtml(val)}"
+                  onchange="updateCustomSetField('${s.id}', '${escapeHtml(f.key)}', this.value)"
+                  placeholder="${escapeHtml(ph)}"
+                  class="w-full bg-slate-900 border border-slate-600 rounded-xl px-3 py-2.5 text-white font-semibold focus:outline-none focus:border-emerald-400">
+              </div>
+            `;
+          }).join('');
+
+          // 相容舊資料提示：若這筆舊紀錄原本有填寫 weight/reps 但 customValues 還是空的
+          const hasLegacy = (!s.customValues || Object.keys(s.customValues).length === 0) && (s.weight || s.reps);
+          const legacyHint = hasLegacy
+            ? `<div class="text-[11px] text-amber-300/90 bg-amber-500/10 border border-amber-500/25 rounded-lg px-2.5 py-1.5">
+                舊欄位資料：${escapeHtml([s.weight, s.reps].filter(Boolean).join(' / '))}（可手動填入上方新欄位）
+              </div>`
+            : '';
+
+          return `
+            <div class="bg-cardbg rounded-2xl p-4 border border-slate-700/80 shadow-sm space-y-3">
+              <div class="flex items-center justify-between">
+                <span class="px-2.5 py-1 rounded-lg bg-emerald-500/15 text-emerald-400 font-bold text-xs border border-emerald-500/25">
+                  第 ${index + 1} 組
+                </span>
+                <button onclick="deleteSet('${s.id}')" class="px-2.5 py-1 rounded-lg text-xs font-medium text-red-400 hover:bg-red-500/15 active:bg-red-500/25 transition">
+                  刪除
+                </button>
+              </div>
+              ${legacyHint}
+              <div class="grid grid-cols-2 gap-3">
+                ${fieldsHtml}
+              </div>
+              <div>
+                <label class="block text-[11px] font-semibold text-slate-400 mb-1">備註</label>
+                <input type="text" value="${escapeHtml(s.note)}"
+                  onchange="updateSetField('${s.id}', 'note', this.value)"
+                  placeholder="其他補充說明..."
+                  class="w-full bg-slate-900 border border-slate-600 rounded-xl px-3 py-2.5 text-slate-200 focus:outline-none focus:border-emerald-400">
+              </div>
+            </div>
+          `;
+        }).join('');
+        return;
+      }
+
+      // 預設重訓模式（重量 / 次數 / 備註）
       container.innerHTML = daySets.map((s, index) => `
         <div class="bg-cardbg rounded-2xl p-4 border border-slate-700/80 shadow-sm space-y-3">
           <div class="flex items-center justify-between">
@@ -761,33 +935,62 @@
       `).join('');
     }
 
-    // 只複製上一組磅數，次數與備註清空
     async function addNewSet() {
+      const ex = exercises.find(e => e.id === currentExerciseId);
       const daySets = logs
         .filter(l => l.exerciseId === currentExerciseId && l.date === currentDate)
         .sort((a, b) => (a.createdAt || 0) - (b.createdAt || 0));
 
-      let defaultWeight = '';
-      if (daySets.length > 0) {
-        defaultWeight = daySets[daySets.length - 1].weight || '';
-      } else {
-        const hist = logs
-          .filter(l => l.exerciseId === currentExerciseId && l.date < currentDate)
-          .sort((a, b) => b.date.localeCompare(a.date));
-        if (hist.length > 0) {
-          defaultWeight = hist[0].weight || '';
+      let newLog;
+      if (hasCustomFields(ex)) {
+        const firstKey = ex.customFields[0].key;
+        let firstVal = '';
+        if (daySets.length > 0 && daySets[daySets.length - 1].customValues) {
+          firstVal = daySets[daySets.length - 1].customValues[firstKey] || '';
+        } else {
+          const hist = logs
+            .filter(l => l.exerciseId === currentExerciseId && l.date < currentDate)
+            .sort((a, b) => b.date.localeCompare(a.date));
+          if (hist.length > 0 && hist[0].customValues) {
+            firstVal = hist[0].customValues[firstKey] || '';
+          }
         }
-      }
+        const customValues = {};
+        if (firstVal !== '') customValues[firstKey] = firstVal;
 
-      const newLog = {
-        id: generateId('log'),
-        exerciseId: currentExerciseId,
-        date: currentDate,
-        weight: defaultWeight,
-        reps: '',
-        note: '',
-        createdAt: Date.now()
-      };
+        newLog = {
+          id: generateId('log'),
+          exerciseId: currentExerciseId,
+          date: currentDate,
+          weight: '',
+          reps: '',
+          note: '',
+          customValues,
+          createdAt: Date.now()
+        };
+      } else {
+        let defaultWeight = '';
+        if (daySets.length > 0) {
+          defaultWeight = daySets[daySets.length - 1].weight || '';
+        } else {
+          const hist = logs
+            .filter(l => l.exerciseId === currentExerciseId && l.date < currentDate)
+            .sort((a, b) => b.date.localeCompare(a.date));
+          if (hist.length > 0) {
+            defaultWeight = hist[0].weight || '';
+          }
+        }
+
+        newLog = {
+          id: generateId('log'),
+          exerciseId: currentExerciseId,
+          date: currentDate,
+          weight: defaultWeight,
+          reps: '',
+          note: '',
+          createdAt: Date.now()
+        };
+      }
 
       await dbPut('logs', newLog);
       logs.push(newLog);
@@ -805,12 +1008,131 @@
       showToast('已儲存');
     }
 
+    async function updateCustomSetField(logId, fieldKey, value) {
+      const target = logs.find(l => l.id === logId);
+      if (!target) return;
+      if (!target.customValues) target.customValues = {};
+      target.customValues[fieldKey] = value;
+      await dbPut('logs', target);
+      renderHistoryList();
+      showToast('已儲存');
+    }
+
     async function deleteSet(logId) {
       await dbDelete('logs', logId);
       logs = logs.filter(l => l.id !== logId);
       renderSetsList();
       renderHistoryList();
       showToast('已刪除該組');
+    }
+
+    // ==================== 管理自訂欄位彈窗 ====================
+    function openFieldsModal() {
+      const ex = exercises.find(e => e.id === currentExerciseId);
+      if (!ex) return;
+      document.getElementById('fieldsModalSubtitle').textContent = `項目：${ex.name}`;
+      if (hasCustomFields(ex)) {
+        tempCustomFields = ex.customFields.map(f => ({ ...f }));
+      } else {
+        tempCustomFields = [];
+      }
+      renderFieldsEditor();
+      const modal = document.getElementById('fieldsModal');
+      modal.classList.remove('hidden');
+      modal.classList.add('flex');
+    }
+
+    function closeFieldsModal() {
+      const modal = document.getElementById('fieldsModal');
+      modal.classList.add('hidden');
+      modal.classList.remove('flex');
+      tempCustomFields = [];
+    }
+
+    function renderFieldsEditor() {
+      const list = document.getElementById('fieldsEditorList');
+      if (tempCustomFields.length === 0) {
+        list.innerHTML = `
+          <div class="text-center py-5 px-3 rounded-2xl bg-slate-900/60 border border-dashed border-slate-700">
+            <p class="text-xs text-slate-300 font-semibold">目前使用「預設重訓欄位」</p>
+            <p class="text-[11px] text-slate-500 mt-1">重量 / 強度 (lbs)、次數 (Reps)、備註</p>
+          </div>
+        `;
+        return;
+      }
+
+      list.innerHTML = tempCustomFields.map((f, idx) => `
+        <div class="flex items-center gap-2 bg-slate-900/90 border border-slate-700 rounded-xl p-2">
+          <span class="text-[11px] font-bold text-slate-500 w-5 text-center shrink-0">${idx + 1}</span>
+          <input type="text" value="${escapeHtml(f.label)}" placeholder="欄位名稱"
+            onchange="updateTempField(${idx}, 'label', this.value)"
+            class="flex-1 min-w-0 bg-slate-800 border border-slate-600 rounded-lg px-2.5 py-1.5 text-sm text-white focus:outline-none focus:border-emerald-400">
+          <input type="text" value="${escapeHtml(f.unit || '')}" placeholder="單位"
+            onchange="updateTempField(${idx}, 'unit', this.value)"
+            class="w-20 bg-slate-800 border border-slate-600 rounded-lg px-2.5 py-1.5 text-sm text-slate-200 focus:outline-none focus:border-emerald-400">
+          <button type="button" onclick="removeTempField(${idx})" class="p-1.5 rounded-lg text-red-400 hover:bg-red-500/15 shrink-0" title="刪除此欄位">
+            <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+              <path stroke-linecap="round" stroke-linejoin="round" d="M6 18L18 6M6 6l12 12"/>
+            </svg>
+          </button>
+        </div>
+      `).join('');
+    }
+
+    function updateTempField(idx, prop, value) {
+      if (!tempCustomFields[idx]) return;
+      tempCustomFields[idx][prop] = value.trim();
+    }
+
+    function addFieldEditorRow() {
+      tempCustomFields.push({
+        key: 'cf_' + Date.now() + '_' + Math.random().toString(36).slice(2, 5),
+        label: '',
+        unit: '',
+        placeholder: '',
+        inputmode: 'text'
+      });
+      renderFieldsEditor();
+    }
+
+    function removeTempField(idx) {
+      tempCustomFields.splice(idx, 1);
+      renderFieldsEditor();
+    }
+
+    function applyFieldTemplate(type) {
+      if (type === 'strength') {
+        tempCustomFields = [];
+      } else if (type === 'running') {
+        tempCustomFields = DEFAULT_RUNNING_FIELDS.map(f => ({ ...f }));
+      }
+      renderFieldsEditor();
+    }
+
+    async function saveFieldsFromModal() {
+      const ex = exercises.find(e => e.id === currentExerciseId);
+      if (!ex) return;
+
+      const cleaned = tempCustomFields
+        .map(f => ({
+          key: f.key || ('cf_' + Math.random().toString(36).slice(2, 7)),
+          label: (f.label || '').trim(),
+          unit: (f.unit || '').trim(),
+          placeholder: f.placeholder || '',
+          inputmode: f.inputmode || 'text'
+        }))
+        .filter(f => f.label !== '');
+
+      if (cleaned.length > 0) {
+        ex.customFields = cleaned;
+      } else {
+        delete ex.customFields;
+      }
+
+      await dbPut('exercises', ex);
+      closeFieldsModal();
+      renderDetailView();
+      showToast('欄位設定已儲存');
     }
 
     function toggleHistorySection() {
@@ -821,6 +1143,7 @@
     }
 
     function renderHistoryList() {
+      const ex = exercises.find(e => e.id === currentExerciseId);
       const list = document.getElementById('historyList');
       const exLogs = logs.filter(l => l.exerciseId === currentExerciseId);
 
@@ -841,14 +1164,10 @@
       list.innerHTML = sortedDates.map(date => {
         const daySets = grouped[date].sort((a, b) => (a.createdAt || 0) - (b.createdAt || 0));
         const setsHtml = daySets.map((s, idx) => {
-          const w = s.weight ? `${escapeHtml(s.weight)} lbs` : '- lbs';
-          const r = s.reps ? `${escapeHtml(s.reps)} 下` : '';
-          const n = s.note ? `<span class="text-slate-400">(${escapeHtml(s.note)})</span>` : '';
-          return `<div class="text-xs text-slate-300 flex items-center gap-2">
-            <span class="text-emerald-400 font-bold">#${idx + 1}</span>
-            <span class="font-semibold text-white">${w}</span>
-            ${r ? `<span>× ${r}</span>` : ''}
-            ${n}
+          const text = formatSetInlineSummary(ex, s);
+          return `<div class="text-xs text-slate-300 flex items-start gap-2">
+            <span class="text-emerald-400 font-bold shrink-0">#${idx + 1}</span>
+            <span class="leading-relaxed">${escapeHtml(text)}</span>
           </div>`;
         }).join('');
 
@@ -1069,7 +1388,7 @@
 
     function exportCSV() {
       try {
-        const exMap = new Map(exercises.map(ex => [ex.id, ex.name]));
+        const exMap = new Map(exercises.map(ex => [ex.id, ex]));
         const sortedLogs = [...logs].sort((a, b) => {
           if (a.date !== b.date) return a.date.localeCompare(b.date);
           if (a.exerciseId !== b.exerciseId) return a.exerciseId.localeCompare(b.exerciseId);
@@ -1080,16 +1399,35 @@
         const rows = [['日期', '項目名稱', '組數', '磅數', '次數', '備註']];
 
         for (const l of sortedLogs) {
-          const exName = exMap.get(l.exerciseId) || '未知項目';
+          const ex = exMap.get(l.exerciseId);
+          const exName = ex ? ex.name : '未知項目';
           const key = `${l.date}__${l.exerciseId}`;
           groupCounters[key] = (groupCounters[key] || 0) + 1;
+
+          let weightOut = l.weight || '';
+          let repsOut = l.reps || '';
+          let noteOut = l.note || '';
+
+          if (hasCustomFields(ex) && l.customValues) {
+            const parts = [];
+            for (const f of ex.customFields) {
+              const v = l.customValues[f.key];
+              if (v !== undefined && v !== '') {
+                parts.push(`${f.label}:${v}${f.unit || ''}`);
+              }
+            }
+            if (parts.length > 0) {
+              noteOut = [parts.join(' / '), noteOut].filter(Boolean).join(' | ');
+            }
+          }
+
           rows.push([
             l.date,
             exName,
             groupCounters[key],
-            l.weight || '',
-            l.reps || '',
-            l.note || ''
+            weightOut,
+            repsOut,
+            noteOut
           ]);
         }
 
@@ -1186,7 +1524,7 @@
       try {
         const payload = {
           app: 'GymLogPWA',
-          version: 2,
+          version: 3,
           exportedAt: new Date().toISOString(),
           exercises,
           logs
