@@ -1,0 +1,1139 @@
+<!DOCTYPE html>
+<html lang="zh-Hant" class="dark">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover">
+
+  <!-- iPhone PWA 專屬設定 -->
+  <meta name="apple-mobile-web-app-capable" content="yes">
+  <meta name="mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+  <meta name="apple-mobile-web-app-title" content="健身記事本">
+  <meta name="theme-color" content="#0F172A">
+
+  <title>健身記事本 v4 - GymLog</title>
+
+  <script src="https://cdn.tailwindcss.com"></script>
+  <script src="https://cdn.jsdelivr.net/npm/sortablejs@1.15.2/Sortable.min.js"></script>
+  <script>
+    tailwind.config = {
+      darkMode: 'class',
+      theme: {
+        extend: {
+          colors: {
+            slatebg: '#0F172A',
+            cardbg: '#1E293B',
+            accent: '#10B981',
+            accentHover: '#059669',
+            electric: '#3B82F6',
+          },
+          fontFamily: {
+            sans: ['-apple-system', 'BlinkMacSystemFont', '"Segoe UI"', 'Roboto', '"Helvetica Neue"', 'Arial', 'sans-serif'],
+          }
+        }
+      }
+    }
+  </script>
+
+  <style>
+    :root {
+      --sat: env(safe-area-inset-top);
+      --sab: env(safe-area-inset-bottom);
+    }
+    body {
+      background-color: #0F172A;
+      color: #F8FAFC;
+      -webkit-tap-highlight-color: transparent;
+      overscroll-behavior-y: none;
+      padding-bottom: calc(2rem + var(--sab));
+    }
+    .sticky-header {
+      padding-top: calc(0.75rem + var(--sat));
+      background-color: rgba(15, 23, 42, 0.88);
+      backdrop-filter: blur(12px);
+      -webkit-backdrop-filter: blur(12px);
+    }
+    input, textarea, select { font-size: 16px !important; }
+    .tap-card:active { transform: scale(0.97); transition: transform 0.1s ease; }
+    .sortable-ghost { opacity: 0.35; border: 2px dashed #10B981 !important; }
+    .drag-handle { touch-action: none; }
+    @keyframes fadeSlideUp {
+      from { opacity: 0; transform: translate(-50%, 16px); }
+      to { opacity: 1; transform: translate(-50%, 0); }
+    }
+    .toast-enter { animation: fadeSlideUp 0.25s ease-out forwards; }
+    .muscle-dot {
+      position: absolute;
+      transform: translate(-50%, -50%);
+      border-radius: 9999px;
+      pointer-events: auto;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      font-weight: 800;
+      color: #fff;
+      text-shadow: 0 1px 3px rgba(0,0,0,0.9);
+      box-shadow: 0 0 12px rgba(0,0,0,0.55);
+      transition: transform 0.15s ease;
+    }
+    .muscle-dot:hover { transform: translate(-50%, -50%) scale(1.18); z-index: 20; }
+  </style>
+</head>
+<body class="min-h-screen antialiased selection:bg-accent/30 selection:text-emerald-200">
+
+  <!-- Toast -->
+  <div id="toast" class="fixed bottom-8 left-1/2 -translate-x-1/2 z-50 hidden px-5 py-3 rounded-full bg-emerald-500 text-slate-950 font-semibold text-sm shadow-2xl whitespace-nowrap"></div>
+
+  <!-- 隱藏檔案輸入 -->
+  <input type="file" id="importFileInput" accept=".json,application/json" class="hidden">
+  <input type="file" id="importCsvInput" accept=".csv,text/csv" class="hidden">
+  <input type="file" id="quickImageInput" accept="image/png,image/jpeg,image/gif,image/webp" class="hidden">
+  <input type="file" id="refImageInput" accept="image/png,image/jpeg,image/gif,image/webp" multiple class="hidden">
+  <input type="file" id="frontMapInput" accept="image/png,image/jpeg,image/webp" class="hidden">
+  <input type="file" id="backMapInput" accept="image/png,image/jpeg,image/webp" class="hidden">
+
+  <!-- ==================== 視圖 1：首頁 ==================== -->
+  <div id="homeView" class="max-w-3xl mx-auto">
+    <header class="sticky top-0 z-30 sticky-header px-4 pb-3 border-b border-slate-800/80">
+      <div class="flex items-center justify-between gap-2">
+        <div class="flex items-center gap-2.5 min-w-0">
+          <div class="w-9 h-9 rounded-xl bg-gradient-to-br from-emerald-400 to-teal-600 flex items-center justify-center shadow-lg shadow-emerald-500/20 shrink-0">
+            <svg class="w-5 h-5 text-slate-950" fill="none" stroke="currentColor" stroke-width="2.5" viewBox="0 0 24 24">
+              <path stroke-linecap="round" stroke-linejoin="round" d="M3 10h2m14 0h2M7 6v12M17 6v12M7 12h10"/>
+            </svg>
+          </div>
+          <div class="truncate">
+            <h1 class="text-lg font-bold tracking-tight text-white leading-tight truncate">健身記事本 v4</h1>
+            <p class="text-[11px] text-slate-400 font-medium truncate">細項肌群 • 解剖人體圖 • +1/+0.5</p>
+          </div>
+        </div>
+        <div class="flex items-center gap-1.5 shrink-0">
+          <button onclick="openStatsView()" class="px-2.5 py-2 rounded-xl bg-blue-500/15 hover:bg-blue-500/25 border border-blue-500/35 text-xs font-semibold text-blue-300 flex items-center gap-1 transition">
+            <span>統計人體圖</span>
+          </button>
+          <button onclick="openBackupModal()" class="px-2.5 py-2 rounded-xl bg-slate-800 hover:bg-slate-700 border border-slate-700 text-xs font-semibold text-slate-100 flex items-center gap-1 transition">
+            <span>備份</span>
+          </button>
+        </div>
+      </div>
+    </header>
+
+    <main class="px-4 pt-4 pb-24">
+      <div class="flex items-center justify-between mb-3">
+        <span class="text-xs font-semibold uppercase tracking-wider text-slate-400">
+          我的訓練項目 (<span id="exerciseCount">0</span>)
+        </span>
+        <span class="text-[11px] text-slate-400">⋮⋮ 拖曳可排序</span>
+      </div>
+      <div id="exerciseGrid" class="grid grid-cols-2 sm:grid-cols-3 gap-3.5"></div>
+    </main>
+
+    <div class="fixed right-5 z-30" style="bottom: calc(1.25rem + var(--sab));">
+      <button onclick="openExerciseModal()" class="flex items-center gap-2 px-5 py-3.5 rounded-full bg-accent hover:bg-accentHover active:scale-95 text-slate-950 font-bold text-sm shadow-xl shadow-emerald-500/30 transition">
+        <span>＋ 新增項目</span>
+      </button>
+    </div>
+  </div>
+
+  <!-- ==================== 視圖 2：項目內頁 ==================== -->
+  <div id="detailView" class="hidden max-w-3xl mx-auto">
+    <header class="sticky top-0 z-30 sticky-header px-3 pb-3 border-b border-slate-800/80">
+      <div class="flex items-center justify-between gap-2">
+        <button onclick="goHome()" class="flex items-center gap-1 px-2.5 py-2 -ml-1 rounded-xl text-slate-300 hover:bg-slate-800">
+          <span class="text-sm font-semibold">← 返回</span>
+        </button>
+        <h2 id="detailTitle" class="text-base font-bold text-white truncate flex-1 text-center px-1">項目名稱</h2>
+        <button onclick="triggerQuickImageUpload()" class="px-2.5 py-2 rounded-xl bg-slate-800 border border-slate-700 text-xs font-medium text-emerald-400 shrink-0">換圖</button>
+      </div>
+    </header>
+
+    <main class="px-4 pt-4 pb-28 space-y-4">
+      <!-- 主圖 -->
+      <div class="relative w-full h-48 sm:h-60 rounded-2xl bg-cardbg border border-slate-700/80 overflow-hidden flex items-center justify-center">
+        <div id="detailImageContainer" onclick="triggerQuickImageUpload()" class="w-full h-full flex items-center justify-center p-2 cursor-pointer"></div>
+        <button onclick="triggerQuickImageUpload()" class="absolute bottom-3 right-3 px-3 py-1.5 rounded-full bg-slate-900/85 border border-slate-600 text-xs text-slate-200">更換主圖</button>
+      </div>
+
+      <!-- 細項肌群標籤 -->
+      <div class="bg-cardbg rounded-2xl p-3.5 border border-slate-700/80 space-y-2.5">
+        <div class="flex items-center justify-between">
+          <span class="text-xs font-bold text-rose-300">對應訓練肌群（細項）</span>
+          <button onclick="openExerciseModal(currentExerciseId)" class="px-2.5 py-1 rounded-lg bg-slate-800 border border-slate-600 text-[11px] font-semibold text-emerald-400">編輯 / 套用 PDF 肌群</button>
+        </div>
+        <div id="detailMuscleTags" class="flex flex-wrap items-center gap-1.5"></div>
+        <!-- 該項目的迷你解剖人體標記圖 -->
+        <div id="detailMiniBodyMap" class="grid grid-cols-2 gap-2 pt-1"></div>
+      </div>
+
+      <!-- 參考圖示區 -->
+      <section class="bg-cardbg rounded-2xl p-3.5 border border-slate-700/80 space-y-2.5">
+        <div class="flex items-center justify-between">
+          <div>
+            <h3 class="text-xs font-bold text-cyan-300">動作參考圖示（發力 / 錯誤示範）</h3>
+            <p class="text-[11px] text-slate-400">可新增多張截圖或照片，點擊可放大檢視</p>
+          </div>
+          <button onclick="document.getElementById('refImageInput').click()" class="px-2.5 py-1.5 rounded-xl bg-cyan-500/15 border border-cyan-500/35 text-xs font-semibold text-cyan-300">+ 新增圖示</button>
+        </div>
+        <div id="refImagesGrid" class="flex gap-2.5 overflow-x-auto pb-1"></div>
+      </section>
+
+      <!-- 休息倒數計時器 -->
+      <section class="bg-cardbg rounded-2xl p-3.5 border border-slate-700/80">
+        <div class="flex flex-wrap items-center justify-between gap-3">
+          <div class="flex items-center gap-3">
+            <div class="w-12 h-11 rounded-2xl bg-amber-500/15 border border-amber-500/30 flex items-center justify-center font-mono text-base font-extrabold text-amber-300" id="timerDisplay">01:30</div>
+            <div>
+              <div class="text-xs font-bold text-white">組間休息倒數</div>
+              <div class="flex items-center gap-1.5 mt-1">
+                <input type="number" id="restSecondsInput" min="5" max="600" step="5" value="90" onchange="updateRestSecondsConfig()" class="w-20 bg-slate-900 border border-slate-600 rounded-lg px-2 py-1 text-xs text-white font-semibold">
+                <span class="text-[11px] text-slate-400">秒</span>
+                <button onclick="setQuickRest(60)" class="px-1.5 py-0.5 rounded bg-slate-800 text-[10px] text-slate-300">60s</button>
+                <button onclick="setQuickRest(90)" class="px-1.5 py-0.5 rounded bg-slate-800 text-[10px] text-slate-300">90s</button>
+                <button onclick="setQuickRest(120)" class="px-1.5 py-0.5 rounded bg-slate-800 text-[10px] text-slate-300">120s</button>
+              </div>
+            </div>
+          </div>
+          <div class="flex items-center gap-1.5">
+            <button id="timerToggleBtn" onclick="toggleRestTimer()" class="px-3.5 py-2 rounded-xl bg-amber-400 hover:bg-amber-300 text-slate-950 text-xs font-bold">開始</button>
+            <button onclick="resetRestTimer()" class="px-3 py-2 rounded-xl bg-slate-800 border border-slate-600 text-xs font-semibold text-slate-200">重設</button>
+          </div>
+        </div>
+      </section>
+
+      <!-- 動作說明 -->
+      <div class="bg-cardbg rounded-2xl p-3.5 border border-slate-700/80 space-y-2">
+        <div class="flex items-center justify-between">
+          <span class="text-xs font-bold text-amber-400">動作說明與發力提醒</span>
+          <span id="descSaveStatus" class="text-[11px] text-slate-500">離開輸入框自動儲存</span>
+        </div>
+        <textarea id="exerciseDescInput" rows="2" onchange="saveExerciseDescription()" placeholder="椅背高度、握距、發力提醒、常見錯誤..." class="w-full bg-slate-900/90 border border-slate-700 rounded-xl px-3 py-2 text-slate-200 placeholder-slate-500 focus:outline-none focus:border-amber-400 resize-y"></textarea>
+      </div>
+
+      <!-- 訓練日期 -->
+      <div class="bg-cardbg rounded-2xl p-3.5 border border-slate-700/80 flex items-center justify-between gap-3">
+        <span class="text-sm font-semibold text-slate-300">訓練日期</span>
+        <div class="flex items-center gap-2">
+          <input type="date" id="workoutDateInput" onchange="onDateChange()" class="bg-slate-900 border border-slate-600 rounded-xl px-3 py-2 text-white font-semibold">
+          <button onclick="setTodayDate()" class="px-2.5 py-2 rounded-xl bg-slate-800 text-xs font-medium text-emerald-400 border border-slate-700">今天</button>
+        </div>
+      </div>
+
+      <!-- 上次參考 -->
+      <div id="lastWorkoutBanner" class="hidden bg-blue-500/10 border border-blue-500/30 rounded-2xl p-3.5">
+        <div id="lastWorkoutTitle" class="text-xs font-bold text-blue-400 mb-1.5">上次訓練參考</div>
+        <div id="lastWorkoutSummary" class="text-sm text-slate-200 space-y-1"></div>
+      </div>
+
+      <!-- 組數紀錄 -->
+      <section>
+        <div class="flex items-center justify-between mb-2.5 px-1 gap-2">
+          <h3 class="text-sm font-bold text-white flex items-center gap-2">
+            <span>組數紀錄</span>
+            <span id="setsCountBadge" class="px-2 py-0.5 text-xs rounded-full bg-slate-800 text-emerald-400 border border-slate-700">0 組</span>
+          </h3>
+          <button onclick="openFieldsModal()" class="px-2.5 py-1.5 rounded-xl bg-slate-800 border border-slate-600 text-xs font-semibold text-emerald-400">有氧/自訂欄位</button>
+        </div>
+
+        <div id="setsContainer" class="space-y-3"></div>
+
+        <button id="addSetBtn" onclick="addNewSet()" class="mt-4 w-full py-4 rounded-2xl bg-accent hover:bg-accentHover active:scale-[0.98] text-slate-950 font-bold text-base shadow-lg shadow-emerald-500/20 flex items-center justify-center gap-2">
+          <span id="addSetBtnText">＋ 新增一組（複製磅數）</span>
+        </button>
+      </section>
+
+      <!-- 歷史紀錄 -->
+      <section class="pt-4 border-t border-slate-800/80">
+        <button onclick="toggleHistorySection()" class="w-full flex items-center justify-between px-3 py-3 rounded-2xl bg-cardbg border border-slate-700/70">
+          <div class="flex items-center gap-2">
+            <span class="text-sm font-bold text-slate-200">過往歷史訓練紀錄</span>
+            <span id="historyCountBadge" class="px-2 py-0.5 text-xs rounded-full bg-slate-900 text-slate-400">0</span>
+          </div>
+          <span id="historyChevron" class="text-slate-400 transition-transform">▼</span>
+        </button>
+        <div id="historyList" class="hidden mt-3 space-y-2.5"></div>
+      </section>
+    </main>
+  </div>
+
+  <!-- ==================== 視圖 3：統計資料與解剖人體圖 ==================== -->
+  <div id="statsView" class="hidden max-w-3xl mx-auto">
+    <header class="sticky top-0 z-30 sticky-header px-3 pb-3 border-b border-slate-800/80">
+      <div class="flex items-center justify-between gap-2">
+        <button onclick="goHome()" class="flex items-center gap-1 px-2.5 py-2 -ml-1 rounded-xl text-slate-300 hover:bg-slate-800">
+          <span class="text-sm font-semibold">← 返回</span>
+        </button>
+        <h2 class="text-base font-bold text-white flex-1 text-center">細項肌群與解剖人體圖</h2>
+        <div class="w-14"></div>
+      </div>
+    </header>
+
+    <main class="px-4 pt-4 pb-20 space-y-5">
+      <div class="bg-cardbg rounded-2xl p-1.5 border border-slate-700/80 grid grid-cols-4 gap-1">
+        <button data-period="week" onclick="setStatsPeriod('week')" class="stats-period-btn py-2 rounded-xl text-xs font-bold">本週</button>
+        <button data-period="month" onclick="setStatsPeriod('month')" class="stats-period-btn py-2 rounded-xl text-xs font-bold">本月</button>
+        <button data-period="quarter" onclick="setStatsPeriod('quarter')" class="stats-period-btn py-2 rounded-xl text-xs font-bold">本季</button>
+        <button data-period="all" onclick="setStatsPeriod('all')" class="stats-period-btn py-2 rounded-xl text-xs font-bold">全部</button>
+      </div>
+
+      <div class="flex items-center justify-between px-1">
+        <button onclick="shiftStatsOffset(-1)" class="px-3 py-1.5 rounded-xl bg-slate-800 border border-slate-700 text-xs font-semibold text-slate-200">← 上一期</button>
+        <div id="statsRangeLabel" class="text-xs font-bold text-emerald-400 text-center"></div>
+        <button onclick="shiftStatsOffset(1)" class="px-3 py-1.5 rounded-xl bg-slate-800 border border-slate-700 text-xs font-semibold text-slate-200">下一期 →</button>
+      </div>
+
+      <div class="grid grid-cols-3 gap-3">
+        <div class="bg-cardbg rounded-2xl p-3.5 border border-slate-700/80 text-center">
+          <p class="text-[11px] font-semibold text-slate-400">訓練天數</p>
+          <p id="kpiDays" class="text-2xl font-extrabold text-white mt-1">0</p>
+        </div>
+        <div class="bg-cardbg rounded-2xl p-3.5 border border-slate-700/80 text-center">
+          <p class="text-[11px] font-semibold text-slate-400">總累積組數</p>
+          <p id="kpiSets" class="text-2xl font-extrabold text-emerald-400 mt-1">0</p>
+        </div>
+        <div class="bg-cardbg rounded-2xl p-3.5 border border-slate-700/80 text-center">
+          <p class="text-[11px] font-semibold text-slate-400">細項總積分</p>
+          <p id="kpiPoints" class="text-2xl font-extrabold text-amber-400 mt-1">0</p>
+        </div>
+      </div>
+
+      <!-- 解剖人體圖（使用你提供的正/背面解剖圖） -->
+      <section class="bg-cardbg rounded-2xl p-4 border border-slate-700/80 space-y-3">
+        <div class="flex flex-wrap items-center justify-between gap-2">
+          <div>
+            <h3 class="text-sm font-bold text-white">解剖人體圖積分標示</h3>
+            <p class="text-[11px] text-slate-400">主要肌肉 +1、輔助肌肉 +0.5（預設讀取同資料夾的 body-front.jpg / body-back.jpg）</p>
+          </div>
+          <div class="flex gap-1.5">
+            <button onclick="document.getElementById('frontMapInput').click()" class="px-2.5 py-1 rounded-lg bg-slate-800 border border-slate-600 text-[11px] text-emerald-400">上傳正面圖</button>
+            <button onclick="document.getElementById('backMapInput').click()" class="px-2.5 py-1 rounded-lg bg-slate-800 border border-slate-600 text-[11px] text-emerald-400">上傳背面圖</button>
+          </div>
+        </div>
+        <div class="flex flex-wrap gap-3 text-[11px] text-slate-300">
+          <span class="flex items-center gap-1"><span class="w-2.5 h-2.5 rounded-full bg-red-500"></span>高累積 (≥75%)</span>
+          <span class="flex items-center gap-1"><span class="w-2.5 h-2.5 rounded-full bg-amber-500"></span>中累積 (45-74%)</span>
+          <span class="flex items-center gap-1"><span class="w-2.5 h-2.5 rounded-full bg-emerald-500"></span>一般 (20-44%)</span>
+          <span class="flex items-center gap-1"><span class="w-2.5 h-2.5 rounded-full bg-sky-500"></span>初階 (&lt;20%)</span>
+        </div>
+        <div id="bodyMapContainer" class="grid grid-cols-1 sm:grid-cols-2 gap-3 pt-1"></div>
+      </section>
+
+      <!-- 細項肌群積分排行 -->
+      <section class="bg-cardbg rounded-2xl p-4 border border-slate-700/80 space-y-3">
+        <h3 class="text-sm font-bold text-white">細項肌群累積積分明細</h3>
+        <div id="muscleStatsList" class="space-y-2.5"></div>
+      </section>
+
+      <!-- 各項目統計 -->
+      <section class="bg-cardbg rounded-2xl p-4 border border-slate-700/80 space-y-3">
+        <h3 class="text-sm font-bold text-white">各項目統計</h3>
+        <div id="exerciseStatsList" class="space-y-2.5"></div>
+      </section>
+    </main>
+  </div>
+
+  <!-- ==================== 彈窗：新增 / 編輯項目（PDF 細項肌群清單） ==================== -->
+  <div id="exerciseModal" class="fixed inset-0 z-50 hidden items-center justify-center p-4 bg-black/75 backdrop-blur-sm">
+    <div class="w-full max-w-lg bg-cardbg rounded-3xl border border-slate-700 shadow-2xl overflow-hidden flex flex-col max-h-[92vh]">
+      <div class="px-5 py-4 border-b border-slate-700/80 flex items-center justify-between shrink-0">
+        <h3 id="modalTitle" class="text-base font-bold text-white">編輯健身項目</h3>
+        <button onclick="closeExerciseModal()" class="p-1.5 rounded-full text-slate-400 hover:bg-slate-700">✕</button>
+      </div>
+
+      <div class="p-5 space-y-4 overflow-y-auto flex-1">
+        <!-- PDF 器材快速套用清單 -->
+        <div>
+          <label class="block text-xs font-semibold text-emerald-400 mb-1.5">從 PDF 器材表快速帶入細項肌群（24 項）</label>
+          <select id="pdfPresetSelect" onchange="applyPdfPreset(this.value)" class="w-full bg-slate-900 border border-slate-600 rounded-xl px-3 py-2 text-sm text-slate-200">
+            <option value="">-- 選擇器材自動填入主要/輔助細項肌肉與說明 --</option>
+          </select>
+        </div>
+
+        <div>
+          <label class="block text-xs font-semibold text-slate-400 mb-1.5">項目名稱</label>
+          <input type="text" id="modalExerciseName" placeholder="例如：坐姿推胸機 (Chest Press Machine)" class="w-full bg-slate-900 border border-slate-600 rounded-xl px-3.5 py-2.5 text-white">
+        </div>
+
+        <!-- 自訂細項肌群新增欄 -->
+        <div class="flex gap-2">
+          <input type="text" id="customMuscleInput" placeholder="想新增其他細項肌群？輸入名稱..." class="flex-1 bg-slate-900 border border-slate-600 rounded-xl px-3 py-2 text-xs text-white">
+          <button type="button" onclick="addCustomMuscle()" class="px-3 py-2 rounded-xl bg-cyan-500/20 border border-cyan-400/40 text-cyan-300 text-xs font-bold shrink-0">+ 加入清單</button>
+        </div>
+
+        <div>
+          <label class="block text-xs font-semibold text-rose-400 mb-1.5">主要肌肉（每組積分 +1）</label>
+          <div id="modalPrimaryChips" class="space-y-2"></div>
+        </div>
+
+        <div>
+          <label class="block text-xs font-semibold text-amber-300 mb-1.5">輔助肌肉（每組積分 +0.5）</label>
+          <div id="modalSecondaryChips" class="space-y-2"></div>
+        </div>
+
+        <div>
+          <label class="block text-xs font-semibold text-slate-400 mb-1.5">主圖示（支援 PNG / JPG / GIF）</label>
+          <div class="flex items-center gap-4">
+            <div id="modalImagePreview" class="w-20 h-20 rounded-2xl bg-slate-900 border border-slate-600 flex items-center justify-center overflow-hidden shrink-0"></div>
+            <div class="flex flex-col gap-2 flex-1">
+              <label class="cursor-pointer px-3.5 py-2 rounded-xl bg-slate-800 border border-slate-600 text-xs font-semibold text-center text-emerald-400">
+                上傳圖片 / GIF
+                <input type="file" id="modalImageInput" accept="image/png,image/jpeg,image/gif,image/webp" class="hidden" onchange="handleModalImageSelect(event)">
+              </label>
+              <button type="button" onclick="resetModalImageToDefault()" class="px-3.5 py-2 rounded-xl bg-slate-900 border border-slate-700 text-xs text-slate-400">恢復預設圖示</button>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <div class="px-5 py-4 bg-slate-900/60 border-t border-slate-700/80 flex items-center justify-between gap-3 shrink-0">
+        <button type="button" id="modalDeleteBtn" onclick="deleteCurrentModalExercise()" class="hidden px-3.5 py-2.5 rounded-xl bg-red-500/15 border border-red-500/30 text-red-400 text-sm font-semibold">刪除</button>
+        <div class="flex items-center gap-2 ml-auto">
+          <button type="button" onclick="closeExerciseModal()" class="px-4 py-2.5 rounded-xl bg-slate-800 text-slate-300 text-sm font-semibold">取消</button>
+          <button type="button" onclick="saveExerciseFromModal()" class="px-5 py-2.5 rounded-xl bg-accent hover:bg-accentHover text-slate-950 text-sm font-bold">儲存</button>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- 彈窗：自訂欄位（有氧用） -->
+  <div id="fieldsModal" class="fixed inset-0 z-50 hidden items-center justify-center p-4 bg-black/75 backdrop-blur-sm">
+    <div class="w-full max-w-md bg-cardbg rounded-3xl border border-slate-700 shadow-2xl overflow-hidden flex flex-col max-h-[85vh]">
+      <div class="px-5 py-4 border-b border-slate-700/80 flex items-center justify-between">
+        <div>
+          <h3 class="text-base font-bold text-white">有氧 / 自訂欄位</h3>
+          <p class="text-[11px] text-slate-400">留空則使用「磅數 + 次數一格一格填寫」</p>
+        </div>
+        <button onclick="closeFieldsModal()" class="p-1.5 rounded-full text-slate-400 hover:bg-slate-700">✕</button>
+      </div>
+      <div class="p-5 overflow-y-auto space-y-2.5 flex-1">
+        <div id="fieldsEditorList" class="space-y-2"></div>
+        <button type="button" onclick="addFieldEditorRow()" class="w-full py-2.5 rounded-xl border border-dashed border-emerald-500/50 text-emerald-400 text-xs font-bold">+ 新增欄位</button>
+        <div class="flex gap-2 pt-2">
+          <button type="button" onclick="applyFieldTemplate('strength')" class="px-2.5 py-1.5 rounded-lg bg-slate-800 text-[11px] text-slate-300">重訓（一格一格次數）</button>
+          <button type="button" onclick="applyFieldTemplate('running')" class="px-2.5 py-1.5 rounded-lg bg-slate-800 text-[11px] text-emerald-300">跑步機（5 格）</button>
+        </div>
+      </div>
+      <div class="px-5 py-4 bg-slate-900/60 border-t border-slate-700/80 flex justify-end gap-2">
+        <button type="button" onclick="closeFieldsModal()" class="px-4 py-2.5 rounded-xl bg-slate-800 text-slate-300 text-sm font-semibold">取消</button>
+        <button type="button" onclick="saveFieldsFromModal()" class="px-5 py-2.5 rounded-xl bg-accent text-slate-950 text-sm font-bold">儲存</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- 彈窗：備份 -->
+  <div id="backupModal" class="fixed inset-0 z-50 hidden items-center justify-center p-4 bg-black/75 backdrop-blur-sm">
+    <div class="w-full max-w-md bg-cardbg rounded-3xl border border-slate-700 shadow-2xl overflow-hidden">
+      <div class="px-5 py-4 border-b border-slate-700/80 flex items-center justify-between">
+        <h3 class="text-base font-bold text-white">備份與資料管理</h3>
+        <button onclick="closeBackupModal()" class="p-1.5 rounded-full text-slate-400 hover:bg-slate-700">✕</button>
+      </div>
+      <div class="p-5 space-y-4">
+        <div class="p-4 rounded-2xl bg-slate-900/70 border border-slate-700/80 space-y-2.5">
+          <h4 class="text-sm font-bold text-emerald-400">CSV 表格</h4>
+          <div class="grid grid-cols-2 gap-2.5">
+            <button onclick="exportCSV()" class="py-2.5 rounded-xl bg-emerald-500/15 border border-emerald-500/30 text-emerald-300 text-xs font-bold">匯出 CSV</button>
+            <button onclick="document.getElementById('importCsvInput').click()" class="py-2.5 rounded-xl bg-slate-800 border border-slate-600 text-slate-100 text-xs font-bold">匯入 CSV</button>
+          </div>
+        </div>
+        <div class="p-4 rounded-2xl bg-slate-900/70 border border-slate-700/80 space-y-2.5">
+          <h4 class="text-sm font-bold text-blue-400">JSON 完整備份（含細項肌群與底圖）</h4>
+          <div class="grid grid-cols-2 gap-2.5">
+            <button onclick="exportBackup()" class="py-2.5 rounded-xl bg-blue-500/15 border border-blue-500/30 text-blue-300 text-xs font-bold">匯出 JSON</button>
+            <button onclick="document.getElementById('importFileInput').click()" class="py-2.5 rounded-xl bg-slate-800 border border-slate-600 text-slate-100 text-xs font-bold">匯入 JSON</button>
+          </div>
+        </div>
+      </div>
+      <div class="px-5 py-3.5 bg-slate-900/60 border-t border-slate-700/80 flex justify-end">
+        <button onclick="closeBackupModal()" class="px-5 py-2 rounded-xl bg-slate-800 text-slate-200 text-sm font-semibold">關閉</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- 彈窗：放大檢視 -->
+  <div id="lightboxModal" onclick="closeLightbox()" class="fixed inset-0 z-50 hidden items-center justify-center p-4 bg-black/90">
+    <img id="lightboxImg" class="max-w-full max-h-[85vh] rounded-2xl object-contain shadow-2xl">
+  </div>
+
+  <script>
+    const DB_NAME = 'GymLogDB';
+    const DB_VERSION = 1;
+
+    // 細項肌群分類清單（依 PDF 與正/背面解剖圖整理）
+    let MUSCLE_GROUPS = [
+      { category: '胸部 (Thorax)', items: ['胸大肌', '胸小肌', '前鋸肌'] },
+      { category: '肩膀 (Shoulder)', items: ['三角肌前束', '三角肌中束', '三角肌後束'] },
+      { category: '背部 (Back)', items: ['闊背肌', '斜方肌', '菱形肌', '大圓肌', '小圓肌', '棘下肌'] },
+      { category: '手臂 (Arm)', items: ['肱二頭肌', '肱肌', '肱三頭肌', '前臂肌群'] },
+      { category: '核心 (Abdomen)', items: ['腹直肌', '腹外斜肌', '腹內斜肌', '腹橫肌'] },
+      { category: '臀部 (Glutes)', items: ['臀大肌', '臀中肌', '髂腰肌'] },
+      { category: '大腿前/內側 (Thigh Front)', items: ['股四頭肌', '股直肌', '股外側肌', '股內側肌', '大腿內收肌群'] },
+      { category: '大腿後側 (Hamstrings)', items: ['大腿後側肌群', '股二頭肌', '半腱肌', '半膜肌'] },
+      { category: '小腿 (Leg)', items: ['腓腸肌', '比目魚肌', '脛前肌'] },
+      { category: '其他', items: ['有氧心肺'] }
+    ];
+
+    // 對應正/背面解剖圖（百分比座標）
+    const MUSCLE_COORDS = {
+      // 正面圖 (body-front.jpg)
+      '胸大肌': { side: 'front', x: 50, y: 27, short: '胸大' },
+      '胸小肌': { side: 'front', x: 58, y: 24, short: '胸小' },
+      '前鋸肌': { side: 'front', x: 59, y: 31, short: '前鋸' },
+      '三角肌前束': { side: 'front', x: 37, y: 25, short: '前束' },
+      '三角肌中束': { side: 'front', x: 63, y: 25, short: '中束' },
+      '肱二頭肌': { side: 'front', x: 35, y: 34, short: '二頭' },
+      '肱肌': { side: 'front', x: 65, y: 35, short: '肱肌' },
+      '前臂肌群': { side: 'front', x: 31, y: 44, short: '前臂' },
+      '腹直肌': { side: 'front', x: 50, y: 39, short: '腹直' },
+      '腹外斜肌': { side: 'front', x: 42, y: 39, short: '外斜' },
+      '腹內斜肌': { side: 'front', x: 58, y: 41, short: '內斜' },
+      '腹橫肌': { side: 'front', x: 50, y: 44, short: '腹橫' },
+      '髂腰肌': { side: 'front', x: 46, y: 50, short: '髂腰' },
+      '股四頭肌': { side: 'front', x: 42, y: 60, short: '股四' },
+      '股直肌': { side: 'front', x: 43, y: 58, short: '股直' },
+      '股外側肌': { side: 'front', x: 38, y: 62, short: '外側' },
+      '股內側肌': { side: 'front', x: 46, y: 66, short: '內側' },
+      '大腿內收肌群': { side: 'front', x: 54, y: 58, short: '內收' },
+      '脛前肌': { side: 'front', x: 44, y: 78, short: '脛前' },
+      // 背面圖 (body-back.jpg)
+      '斜方肌': { side: 'back', x: 50, y: 20, short: '斜方' },
+      '三角肌後束': { side: 'back', x: 35, y: 25, short: '後束' },
+      '棘下肌': { side: 'back', x: 42, y: 27, short: '棘下' },
+      '小圓肌': { side: 'back', x: 58, y: 27, short: '小圓' },
+      '大圓肌': { side: 'back', x: 59, y: 31, short: '大圓' },
+      '菱形肌': { side: 'back', x: 50, y: 28, short: '菱形' },
+      '闊背肌': { side: 'back', x: 43, y: 36, short: '闊背' },
+      '肱三頭肌': { side: 'back', x: 66, y: 33, short: '三頭' },
+      '臀中肌': { side: 'back', x: 40, y: 48, short: '臀中' },
+      '臀大肌': { side: 'back', x: 54, y: 50, short: '臀大' },
+      '大腿後側肌群': { side: 'back', x: 43, y: 62, short: '腿後' },
+      '股二頭肌': { side: 'back', x: 39, y: 64, short: '股二' },
+      '半腱肌': { side: 'back', x: 46, y: 63, short: '半腱' },
+      '半膜肌': { side: 'back', x: 56, y: 65, short: '半膜' },
+      '腓腸肌': { side: 'back', x: 42, y: 75, short: '腓腸' },
+      '比目魚肌': { side: 'back', x: 58, y: 81, short: '比目' }
+    };
+
+    // 依 PDF 整理的 24 項器材庫（細項主要/輔助肌肉）
+    const PDF_EQUIPMENT_PRESETS = [
+      { name: '坐姿推胸機 (Chest Press Machine)', primary: ['胸大肌'], secondary: ['肱三頭肌', '三角肌前束'], tip: '椅背與胸齊平，推至微彎不鎖死，組間休息 60-90 秒。' },
+      { name: '蝴蝶機 (Pec Deck / Chest Fly)', primary: ['胸大肌'], secondary: ['三角肌前束'], tip: '手臂與胸同高，避免過度向後拉扯肩關節。' },
+      { name: '上斜推胸機 (Incline Chest Press)', primary: ['胸大肌'], secondary: ['三角肌前束', '肱三頭肌'], tip: '專注上胸發力，避免拱腰。' },
+      { name: '滑輪下拉機 (Lat Pulldown)', primary: ['闊背肌'], secondary: ['肱二頭肌', '菱形肌', '斜方肌'], tip: '下拉至上胸，不拉到頸後、不大幅後仰。' },
+      { name: '坐姿划船機 (Seated Cable Row)', primary: ['闊背肌', '菱形肌'], secondary: ['肱二頭肌', '三角肌後束', '斜方肌'], tip: '肩胛後收夾緊，軀幹穩定不甩腰。' },
+      { name: '輔助引體向上機 (Assisted Pull-Up)', primary: ['闊背肌'], secondary: ['肱二頭肌', '大圓肌', '斜方肌'], tip: '穩定支撐墊，避免身體擺盪。' },
+      { name: '肩推機 (Shoulder Press)', primary: ['三角肌前束', '三角肌中束'], secondary: ['肱三頭肌', '斜方肌'], tip: '不聳肩、不硬鎖手肘。' },
+      { name: '側平舉機 (Lateral Raise)', primary: ['三角肌中束'], secondary: ['斜方肌'], tip: '中束帶動，輕重量控制下放。' },
+      { name: '反向飛鳥機 (Reverse Pec Deck)', primary: ['三角肌後束'], secondary: ['菱形肌', '斜方肌', '棘下肌'], tip: '後束發力，避免聳肩。' },
+      { name: '二頭彎舉機 (Biceps Curl)', primary: ['肱二頭肌'], secondary: ['肱肌', '前臂肌群'], tip: '手肘固定支撐墊，慢放不晃動。' },
+      { name: '三頭肌下壓 (Triceps Pushdown)', primary: ['肱三頭肌'], secondary: ['腹直肌', '腹橫肌'], tip: '手肘貼近身體兩側，控制回放。' },
+      { name: '牧師椅彎舉機 (Preacher Curl)', primary: ['肱二頭肌', '肱肌'], secondary: ['前臂肌群'], tip: '底部不突然放開重量，保護手肘。' },
+      { name: '腹肌訓練機 (Abdominal Crunch)', primary: ['腹直肌'], secondary: ['腹外斜肌', '腹橫肌'], tip: '胸口往骨盆捲曲，避免雙手硬拉。' },
+      { name: '懸垂抬腿架 (Captain\'s Chair)', primary: ['腹直肌', '髂腰肌'], secondary: ['腹內斜肌', '股直肌'], tip: '控制抬腿，不靠慣性甩動。' },
+      { name: '旋轉腹肌機 (Rotary Torso)', primary: ['腹外斜肌', '腹內斜肌'], secondary: ['腹橫肌'], tip: '小幅度可控旋轉，不強行扭轉腰椎。' },
+      { name: '臀推機 (Hip Thrust)', primary: ['臀大肌'], secondary: ['大腿後側肌群', '股二頭肌'], tip: '頂端收縮不拱腰。' },
+      { name: '臀部後踢機 (Glute Kickback)', primary: ['臀大肌'], secondary: ['股二頭肌', '半腱肌'], tip: '骨盆穩定，不扭轉後踢。' },
+      { name: '臀外展機 (Hip Abduction)', primary: ['臀中肌'], secondary: ['臀大肌'], tip: '背貼靠墊，慢開慢合。' },
+      { name: '臀內收機 (Hip Adduction)', primary: ['大腿內收肌群'], secondary: [], tip: '向內夾穩，避免撞擊。' },
+      { name: '腿推機 (Leg Press)', primary: ['股四頭肌', '臀大肌'], secondary: ['股直肌', '股外側肌', '股內側肌', '大腿後側肌群'], tip: '下背不離墊，膝蓋不鎖死。' },
+      { name: '腿部伸展機 (Leg Extension)', primary: ['股四頭肌'], secondary: ['股直肌', '股外側肌', '股內側肌'], tip: '膝蓋對準旋轉軸，避免快速甩腿。' },
+      { name: '坐姿/臥姿腿彎舉 (Leg Curl)', primary: ['大腿後側肌群'], secondary: ['股二頭肌', '半腱肌', '半膜肌', '腓腸肌'], tip: '骨盆貼穩，控制離心下放。' },
+      { name: '哈克深蹲機 (Hack Squat)', primary: ['股四頭肌', '臀大肌'], secondary: ['大腿後側肌群', '比目魚肌'], tip: '膝蓋與腳尖同向，控制深度。' },
+      { name: '小腿訓練機 (Calf Raise)', primary: ['腓腸肌', '比目魚肌'], secondary: [], tip: '底部停頓不彈震。' }
+    ];
+
+    const DEFAULT_RUNNING_FIELDS = [
+      { key: 'speed', label: '速度', unit: 'km/h', placeholder: '4.6', inputmode: 'decimal' },
+      { key: 'duration', label: '時間', unit: '分', placeholder: '20', inputmode: 'decimal' },
+      { key: 'distance', label: '距離', unit: '公里', placeholder: '1.5', inputmode: 'decimal' },
+      { key: 'incline', label: '斜坡', unit: '度', placeholder: '15', inputmode: 'decimal' },
+      { key: 'heartRate', label: '心率', unit: 'bpm', placeholder: '157', inputmode: 'numeric' }
+    ];
+
+    const DEFAULT_EXERCISES = [
+      { id: 'ex_1', name: '坐姿推胸機 (Chest Press)', emoji: '🛡️', primaryMuscles: ['胸大肌'], secondaryMuscles: ['肱三頭肌', '三角肌前束'], refImages: [], restSeconds: 90, order: 1 },
+      { id: 'ex_2', name: '肩推機 (Shoulder Press)', emoji: '🏋️', primaryMuscles: ['三角肌前束', '三角肌中束'], secondaryMuscles: ['肱三頭肌', '斜方肌'], refImages: [], restSeconds: 90, order: 2 },
+      { id: 'ex_3', name: '蝴蝶機 (PEC Fly)', emoji: '🦋', primaryMuscles: ['胸大肌'], secondaryMuscles: ['三角肌前束'], refImages: [], restSeconds: 60, order: 3 },
+      { id: 'ex_4', name: '腹肌訓練機 (Abdominal Crunch)', emoji: '🔥', primaryMuscles: ['腹直肌'], secondaryMuscles: ['腹外斜肌', '腹橫肌'], refImages: [], restSeconds: 60, order: 4 },
+      { id: 'ex_5', name: '腿推機 (Leg Press)', emoji: '🦵', primaryMuscles: ['股四頭肌', '臀大肌'], secondaryMuscles: ['大腿後側肌群'], refImages: [], restSeconds: 90, order: 5 },
+      { id: 'ex_6', name: '坐姿划船機 (Seated Row)', emoji: '🚣', primaryMuscles: ['闊背肌', '菱形肌'], secondaryMuscles: ['肱二頭肌', '三角肌後束'], refImages: [], restSeconds: 90, order: 6 },
+      { id: 'ex_7', name: '臀內收機 (Hip Adductor)', emoji: '🦿', primaryMuscles: ['大腿內收肌群'], secondaryMuscles: [], refImages: [], restSeconds: 60, order: 7 },
+      { id: 'ex_8', name: '三頭肌下壓 (Triceps Press)', emoji: '💪', primaryMuscles: ['肱三頭肌'], secondaryMuscles: ['腹直肌'], refImages: [], restSeconds: 90, order: 8 },
+      { id: 'ex_9', name: '二頭彎舉機 (Biceps Curl)', emoji: '🦾', primaryMuscles: ['肱二頭肌'], secondaryMuscles: ['肱肌', '前臂肌群'], refImages: [], restSeconds: 60, order: 9 },
+      { id: 'ex_10', name: '旋轉腹肌機 (Rotary Torso)', emoji: '🔄', primaryMuscles: ['腹外斜肌', '腹內斜肌'], secondaryMuscles: ['腹橫肌'], refImages: [], restSeconds: 60, order: 10 },
+      { id: 'ex_11', name: '輔助引體向上機 (Assisted Pull-Up)', emoji: '🧗', primaryMuscles: ['闊背肌'], secondaryMuscles: ['肱二頭肌', '斜方肌'], refImages: [], restSeconds: 90, order: 11 },
+      { id: 'ex_12', name: '臥姿腿彎舉 (Prone Leg Curl)', emoji: '⚡', primaryMuscles: ['大腿後側肌群'], secondaryMuscles: ['股二頭肌', '腓腸肌'], refImages: [], restSeconds: 60, order: 12 },
+      { id: 'ex_13', name: 'Treadmill Running', emoji: '🏃', primaryMuscles: ['有氧心肺'], secondaryMuscles: ['腓腸肌', '比目魚肌'], refImages: [], restSeconds: 60, order: 13, customFields: DEFAULT_RUNNING_FIELDS }
+    ];
+
+    let db = null, exercises = [], logs = [];
+    let currentExerciseId = null, currentDate = getTodayString();
+    let editingExerciseId = null, modalTempImage = null, modalImageChanged = false;
+    let modalPrimary = [], modalSecondary = [];
+    let toastTimer = null, sortableInstance = null, tempCustomFields = [];
+    let statsPeriod = 'week', statsOffset = 0;
+    let timerInterval = null, timerRemaining = 90, timerRunning = false;
+
+    function getFrontMapSrc() { return localStorage.getItem('gymlog_body_front') || 'body-front.jpg'; }
+    function getBackMapSrc() { return localStorage.getItem('gymlog_body_back') || 'body-back.jpg'; }
+    function getAllMusclesFlat() { return MUSCLE_GROUPS.flatMap(g => g.items); }
+
+    function getTodayString() {
+      const n = new Date();
+      return `${n.getFullYear()}-${String(n.getMonth()+1).padStart(2,'0')}-${String(n.getDate()).padStart(2,'0')}`;
+    }
+    function formatDateYMD(d) { return `${d.getFullYear()}-${String(d.getMonth()+1).padStart(2,'0')}-${String(d.getDate()).padStart(2,'0')}`; }
+    function escapeHtml(s) { return !s ? '' : String(s).replace(/[&<>"']/g, m => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[m])); }
+    function generateId(p='id') { return `${p}_${Date.now()}_${Math.random().toString(36).slice(2,7)}`; }
+    function showToast(msg, isErr=false) {
+      const el = document.getElementById('toast');
+      el.textContent = msg;
+      el.className = `fixed bottom-8 left-1/2 -translate-x-1/2 z-50 px-5 py-3 rounded-full font-semibold text-sm shadow-2xl whitespace-nowrap toast-enter ${isErr ? 'bg-red-500 text-white' : 'bg-emerald-500 text-slate-950'}`;
+      clearTimeout(toastTimer);
+      toastTimer = setTimeout(() => el.classList.add('hidden'), 2000);
+    }
+    function fileToDataURL(file) {
+      return new Promise((res, rej) => { const r = new FileReader(); r.onload = () => res(r.result); r.onerror = () => rej(r.error); r.readAsDataURL(file); });
+    }
+
+    function openDB() {
+      return new Promise((res, rej) => {
+        const req = indexedDB.open(DB_NAME, DB_VERSION);
+        req.onupgradeneeded = (e) => {
+          const d = e.target.result;
+          if (!d.objectStoreNames.contains('exercises')) d.createObjectStore('exercises', { keyPath: 'id' });
+          if (!d.objectStoreNames.contains('logs')) {
+            const ls = d.createObjectStore('logs', { keyPath: 'id' });
+            ls.createIndex('exerciseId', 'exerciseId', { unique: false });
+            ls.createIndex('date', 'date', { unique: false });
+          }
+        };
+        req.onsuccess = e => res(e.target.result);
+        req.onerror = e => rej(e.target.error);
+      });
+    }
+    function dbGetAll(store) { return new Promise((res,rej)=>{ const r=db.transaction(store,'readonly').objectStore(store).getAll(); r.onsuccess=()=>res(r.result||[]); r.onerror=()=>rej(r.error); }); }
+    function dbPut(store, data) { return new Promise((res,rej)=>{ const r=db.transaction(store,'readwrite').objectStore(store).put(data); r.onsuccess=()=>res(data); r.onerror=()=>rej(r.error); }); }
+    function dbDelete(store, key) { return new Promise((res,rej)=>{ const r=db.transaction(store,'readwrite').objectStore(store).delete(key); r.onsuccess=()=>res(); r.onerror=()=>rej(r.error); }); }
+    function dbClear(store) { return new Promise((res,rej)=>{ const r=db.transaction(store,'readwrite').objectStore(store).clear(); r.onsuccess=()=>res(); r.onerror=()=>rej(r.error); }); }
+
+    function hasCustomFields(ex) { return ex && Array.isArray(ex.customFields) && ex.customFields.length > 0; }
+    function getPrimaryMuscles(ex) { return ex ? (Array.isArray(ex.primaryMuscles) ? ex.primaryMuscles : (Array.isArray(ex.muscles) ? ex.muscles : [])) : []; }
+    function getSecondaryMuscles(ex) { return ex && Array.isArray(ex.secondaryMuscles) ? ex.secondaryMuscles : []; }
+    function getSetRepsArray(s) {
+      if (Array.isArray(s.repsList) && s.repsList.length > 0) return s.repsList;
+      if (s.reps) {
+        const parts = String(s.reps).split(/[,、\s/]+/).map(x => x.trim()).filter(Boolean);
+        if (parts.length > 0) return parts;
+      }
+      return [''];
+    }
+
+    async function initApp() {
+      db = await openDB();
+      // 還原使用者自訂新增的細項肌群
+      const savedCustom = JSON.parse(localStorage.getItem('gymlog_custom_muscles') || '[]');
+      if (savedCustom.length) MUSCLE_GROUPS.push({ category: '自訂細項', items: savedCustom });
+
+      exercises = await dbGetAll('exercises');
+      logs = await dbGetAll('logs');
+
+      if (exercises.length === 0) {
+        for (const ex of DEFAULT_EXERCISES) await dbPut('exercises', ex);
+        exercises = DEFAULT_EXERCISES.map(e => ({ ...e }));
+      }
+      exercises.sort((a,b) => (a.order||999) - (b.order||999));
+
+      const sel = document.getElementById('pdfPresetSelect');
+      sel.innerHTML = '<option value="">-- 選擇器材自動填入主要/輔助細項肌肉與說明 --</option>' +
+        PDF_EQUIPMENT_PRESETS.map((p, idx) => `<option value="${idx}">${escapeHtml(p.name)}（主:${p.primary.join('/')}）</option>`).join('');
+
+      renderHomeGrid();
+    }
+
+    // 上傳並記憶正/背面人體解剖圖
+    document.getElementById('frontMapInput').addEventListener('change', async (e) => {
+      const f = e.target.files[0]; e.target.value = ''; if (!f) return;
+      localStorage.setItem('gymlog_body_front', await fileToDataURL(f));
+      renderStatsView(); showToast('正面解剖圖已更新');
+    });
+    document.getElementById('backMapInput').addEventListener('change', async (e) => {
+      const f = e.target.files[0]; e.target.value = ''; if (!f) return;
+      localStorage.setItem('gymlog_body_back', await fileToDataURL(f));
+      renderStatsView(); showToast('背面解剖圖已更新');
+    });
+
+    function heatColor(val, max) {
+      if (!val || max <= 0) return '#334155';
+      const r = val / max;
+      if (r >= 0.75) return '#ef4444';
+      if (r >= 0.45) return '#f59e0b';
+      if (r >= 0.2) return '#10b981';
+      return '#0ea5e9';
+    }
+
+    // 在正/背面解剖圖上疊加肌群標記點
+    function buildAnnotatedMapHTML(side, label, pointsMap, maxVal, compact=false) {
+      const src = side === 'front' ? getFrontMapSrc() : getBackMapSrc();
+      const dots = Object.entries(MUSCLE_COORDS)
+        .filter(([m, coord]) => coord.side === side && (pointsMap[m] || 0) > 0)
+        .map(([m, coord]) => {
+          const val = pointsMap[m];
+          const bg = compact ? (val === 1 ? '#ef4444' : '#f59e0b') : heatColor(val, maxVal);
+          const size = compact ? 'min-width:34px;height:18px;font-size:9px;padding:0 4px;' : 'min-width:44px;height:22px;font-size:10px;padding:0 5px;';
+          const txt = compact ? coord.short : `${coord.short} +${val.toFixed(1).replace(/\.0$/,'')}`;
+          return `<div class="muscle-dot" title="${escapeHtml(m)}: +${val}" style="left:${coord.x}%;top:${coord.y}%;background:${bg};${size}">${escapeHtml(txt)}</div>`;
+        }).join('');
+
+      return `
+        <div class="bg-slate-950/90 rounded-2xl p-2 border border-slate-700/80 text-center">
+          <div class="text-[11px] font-bold text-slate-300 mb-1.5">${label}</div>
+          <div class="relative w-full overflow-hidden rounded-xl bg-white/95 aspect-[3/4]">
+            <img src="${src}" onerror="this.style.opacity='0.15'" class="w-full h-full object-contain select-none pointer-events-none">
+            ${dots}
+          </div>
+        </div>
+      `;
+    }
+
+    function getLatestSummary(exerciseId) {
+      const ex = exercises.find(e => e.id === exerciseId);
+      const exLogs = logs.filter(l => l.exerciseId === exerciseId);
+      if (!exLogs.length) return '尚無紀錄';
+      exLogs.sort((a,b) => b.date !== a.date ? b.date.localeCompare(a.date) : (b.createdAt||0)-(a.createdAt||0));
+      const l = exLogs[0];
+      const sd = l.date.slice(5).replace('-','/');
+      if (hasCustomFields(ex)) {
+        const f = ex.customFields[0];
+        const v = l.customValues ? l.customValues[f.key] : '';
+        return v ? `${sd} • ${f.label} ${v}${f.unit||''}` : sd;
+      }
+      const repsTxt = getSetRepsArray(l).filter(Boolean).join('·');
+      return `${sd}${l.weight ? ` • ${l.weight}lbs` : ''}${repsTxt ? ` (${repsTxt})` : ''}`;
+    }
+
+    function renderHomeGrid() {
+      const grid = document.getElementById('exerciseGrid');
+      document.getElementById('exerciseCount').textContent = exercises.length;
+      grid.innerHTML = exercises.map(ex => {
+        const media = ex.customImage
+          ? `<img src="${ex.customImage}" class="w-full h-full object-cover pointer-events-none">`
+          : `<span class="text-5xl select-none pointer-events-none">${ex.emoji||'🏋️'}</span>`;
+        return `
+          <div data-id="${ex.id}" onclick="openDetailView('${ex.id}')" class="tap-card relative bg-cardbg rounded-2xl border border-slate-700/80 overflow-hidden shadow-md flex flex-col cursor-pointer hover:border-emerald-500/50">
+            <div onclick="event.stopPropagation()" class="drag-handle absolute top-2 left-2 z-10 w-8 h-8 rounded-full bg-slate-900/75 border border-slate-600/80 flex items-center justify-center text-slate-300 cursor-grab">⋮⋮</div>
+            <button onclick="event.stopPropagation(); openExerciseModal('${ex.id}')" class="absolute top-2 right-2 z-10 w-8 h-8 rounded-full bg-slate-900/75 border border-slate-600/80 flex items-center justify-center text-slate-300 hover:text-emerald-400">✎</button>
+            <div class="w-full aspect-square bg-slate-900/70 flex items-center justify-center overflow-hidden">${media}</div>
+            <div class="p-3 flex-1 flex flex-col justify-between gap-1">
+              <h3 class="text-sm font-bold text-white line-clamp-2">${escapeHtml(ex.name)}</h3>
+              <p class="text-[11px] text-emerald-400/90 truncate">${escapeHtml(getLatestSummary(ex.id))}</p>
+            </div>
+          </div>
+        `;
+      }).join('');
+      if (sortableInstance) sortableInstance.destroy();
+      sortableInstance = new Sortable(grid, {
+        handle: '.drag-handle', animation: 180, ghostClass: 'sortable-ghost',
+        onEnd: async () => {
+          const ids = Array.from(grid.children).map(el => el.getAttribute('data-id'));
+          const map = new Map(exercises.map(e => [e.id, e]));
+          exercises = ids.map((id, i) => { const e = map.get(id); e.order = i+1; dbPut('exercises', e); return e; }).filter(Boolean);
+          showToast('順序已儲存');
+        }
+      });
+    }
+
+    function goHome() {
+      stopRestTimer(); currentExerciseId = null;
+      document.getElementById('detailView').classList.add('hidden');
+      document.getElementById('statsView').classList.add('hidden');
+      document.getElementById('homeView').classList.remove('hidden');
+      renderHomeGrid();
+    }
+    function openDetailView(id) {
+      stopRestTimer(); currentExerciseId = id; currentDate = getTodayString();
+      document.getElementById('workoutDateInput').value = currentDate;
+      document.getElementById('homeView').classList.add('hidden');
+      document.getElementById('statsView').classList.add('hidden');
+      document.getElementById('detailView').classList.remove('hidden');
+      const ex = exercises.find(e => e.id === id);
+      timerRemaining = ex?.restSeconds || 90;
+      document.getElementById('restSecondsInput').value = timerRemaining;
+      renderTimerDisplay(); renderDetailView();
+      window.scrollTo({ top: 0, behavior: 'instant' });
+    }
+    function openStatsView() {
+      stopRestTimer();
+      document.getElementById('homeView').classList.add('hidden');
+      document.getElementById('detailView').classList.add('hidden');
+      document.getElementById('statsView').classList.remove('hidden');
+      renderStatsView(); window.scrollTo({ top: 0, behavior: 'instant' });
+    }
+
+    // ==================== 倒數計時器 ====================
+    function formatMMSS(sec) { return `${String(Math.floor(Math.max(0,sec)/60)).padStart(2,'0')}:${String(Math.max(0,sec)%60).padStart(2,'0')}`; }
+    function renderTimerDisplay() {
+      document.getElementById('timerDisplay').textContent = formatMMSS(timerRemaining);
+      document.getElementById('timerToggleBtn').textContent = timerRunning ? '暫停' : '開始';
+    }
+    function playBeep() {
+      try { const ctx=new(window.AudioContext||window.webkitAudioContext)(); const o=ctx.createOscillator(); o.frequency.value=880; o.connect(ctx.destination); o.start(); setTimeout(()=>{o.stop();ctx.close();},450); } catch {}
+      if (navigator.vibrate) navigator.vibrate([300,150,300]);
+    }
+    function toggleRestTimer() {
+      if (timerRunning) { stopRestTimer(); return; }
+      if (timerRemaining <= 0) timerRemaining = parseInt(document.getElementById('restSecondsInput').value,10) || 90;
+      timerRunning = true; renderTimerDisplay();
+      timerInterval = setInterval(() => {
+        timerRemaining--; renderTimerDisplay();
+        if (timerRemaining <= 0) { stopRestTimer(); playBeep(); showToast('休息時間到！'); }
+      }, 1000);
+    }
+    function stopRestTimer() { timerRunning = false; if (timerInterval) { clearInterval(timerInterval); timerInterval = null; } renderTimerDisplay(); }
+    function resetRestTimer() { stopRestTimer(); timerRemaining = parseInt(document.getElementById('restSecondsInput').value,10) || 90; renderTimerDisplay(); }
+    function setQuickRest(sec) { document.getElementById('restSecondsInput').value = sec; updateRestSecondsConfig(); }
+    async function updateRestSecondsConfig() {
+      const sec = Math.max(5, parseInt(document.getElementById('restSecondsInput').value,10) || 90);
+      document.getElementById('restSecondsInput').value = sec;
+      stopRestTimer(); timerRemaining = sec; renderTimerDisplay();
+      const ex = exercises.find(e => e.id === currentExerciseId);
+      if (ex) { ex.restSeconds = sec; await dbPut('exercises', ex); }
+    }
+
+    // ==================== 參考圖示 ====================
+    function renderRefImages(ex) {
+      const grid = document.getElementById('refImagesGrid');
+      const imgs = ex.refImages || [];
+      grid.innerHTML = imgs.length ? imgs.map((src,i)=>`
+        <div class="relative w-24 h-24 rounded-xl overflow-hidden border border-slate-700 shrink-0 bg-slate-900">
+          <img src="${src}" onclick="openLightbox('${src}')" class="w-full h-full object-cover cursor-pointer">
+          <button onclick="removeRefImage(${i})" class="absolute top-1 right-1 w-5 h-5 rounded-full bg-black/75 text-red-400 text-[10px] font-bold">✕</button>
+        </div>`).join('') : `<div class="text-xs text-slate-500 py-3">尚未新增發力/錯誤動作圖示</div>`;
+    }
+    document.getElementById('refImageInput').addEventListener('change', async (e) => {
+      const files = Array.from(e.target.files || []); e.target.value = '';
+      const ex = exercises.find(x => x.id === currentExerciseId); if (!ex || !files.length) return;
+      ex.refImages = ex.refImages || [];
+      for (const f of files) ex.refImages.push(await fileToDataURL(f));
+      await dbPut('exercises', ex); renderRefImages(ex); showToast(`已新增 ${files.length} 張參考圖示`);
+    });
+    async function removeRefImage(idx) {
+      const ex = exercises.find(x => x.id === currentExerciseId); if (!ex) return;
+      ex.refImages.splice(idx, 1); await dbPut('exercises', ex); renderRefImages(ex);
+    }
+    function openLightbox(src) { document.getElementById('lightboxImg').src=src; const m=document.getElementById('lightboxModal'); m.classList.remove('hidden'); m.classList.add('flex'); }
+    function closeLightbox() { const m=document.getElementById('lightboxModal'); m.classList.add('hidden'); m.classList.remove('flex'); }
+
+    // ==================== 內頁渲染 ====================
+    function renderDetailView() {
+      const ex = exercises.find(e => e.id === currentExerciseId); if (!ex) return goHome();
+      document.getElementById('detailTitle').textContent = ex.name;
+      document.getElementById('detailImageContainer').innerHTML = ex.customImage
+        ? `<img src="${ex.customImage}" class="max-w-full max-h-full rounded-xl object-contain">`
+        : `<span class="text-7xl select-none">${ex.emoji||'🏋️'}</span>`;
+
+      const pri = getPrimaryMuscles(ex), sec = getSecondaryMuscles(ex);
+      const tags = [
+        ...pri.map(m => `<span class="px-2.5 py-1 rounded-full bg-rose-500/20 border border-rose-400/40 text-rose-200 text-[11px] font-bold">主 ${escapeHtml(m)} +1</span>`),
+        ...sec.map(m => `<span class="px-2.5 py-1 rounded-full bg-amber-500/15 border border-amber-400/35 text-amber-200 text-[11px] font-semibold">輔 ${escapeHtml(m)} +0.5</span>`)
+      ];
+      document.getElementById('detailMuscleTags').innerHTML = tags.length ? tags.join('') : `<span class="text-xs text-slate-400">尚未設定細項肌群，點右上角套用 PDF</span>`;
+
+      // 內頁迷你解剖圖（紅點=主要，橘點=輔助）
+      const miniMap = {};
+      pri.forEach(m => miniMap[m] = 1);
+      sec.forEach(m => { if (!miniMap[m]) miniMap[m] = 0.5; });
+      document.getElementById('detailMiniBodyMap').innerHTML =
+        buildAnnotatedMapHTML('front', '正面（紅=主 / 橘=輔）', miniMap, 1, true) +
+        buildAnnotatedMapHTML('back', '背面（紅=主 / 橘=輔）', miniMap, 1, true);
+
+      renderRefImages(ex);
+      document.getElementById('exerciseDescInput').value = ex.description || '';
+      document.getElementById('addSetBtnText').textContent = hasCustomFields(ex) ? `＋ 新增一組（複製「${ex.customFields[0].label}」）` : '＋ 新增一組（複製磅數）';
+      renderLastWorkoutBanner(); renderSetsList(); renderHistoryList();
+    }
+
+    async function saveExerciseDescription() {
+      const ex = exercises.find(e => e.id === currentExerciseId); if (!ex) return;
+      ex.description = document.getElementById('exerciseDescInput').value;
+      await dbPut('exercises', ex); document.getElementById('descSaveStatus').textContent = '✓ 已儲存'; showToast('說明已儲存');
+    }
+    function setTodayDate() { currentDate = getTodayString(); document.getElementById('workoutDateInput').value = currentDate; renderDetailView(); }
+    function onDateChange() { const v=document.getElementById('workoutDateInput').value; if(v){currentDate=v;renderDetailView();} }
+
+    function formatSetSummary(ex, s) {
+      if (hasCustomFields(ex)) {
+        const cf = s.customValues || {};
+        return ex.customFields.map(f => cf[f.key] ? `${f.label} ${cf[f.key]}${f.unit||''}` : '').filter(Boolean).join(' • ') || '未填寫';
+      }
+      const reps = getSetRepsArray(s).filter(Boolean).join(', ');
+      return `${s.weight ? s.weight+' lbs' : '- lbs'}${reps ? ` • 次數: [${reps}]` : ''}${s.note ? ` (${s.note})` : ''}`;
+    }
+    function renderLastWorkoutBanner() {
+      const ex = exercises.find(e => e.id === currentExerciseId);
+      const banner = document.getElementById('lastWorkoutBanner');
+      const prev = logs.filter(l => l.exerciseId === currentExerciseId && l.date < currentDate);
+      if (!prev.length) { banner.classList.add('hidden'); return; }
+      const d = [...new Set(prev.map(l=>l.date))].sort((a,b)=>b.localeCompare(a))[0];
+      const sets = prev.filter(l=>l.date===d).sort((a,b)=>(a.createdAt||0)-(b.createdAt||0));
+      document.getElementById('lastWorkoutTitle').textContent = `上次訓練參考（${d}）`;
+      document.getElementById('lastWorkoutSummary').innerHTML = sets.map((s,i)=>`<div class="text-xs">#${i+1} ${escapeHtml(formatSetSummary(ex,s))}</div>`).join('');
+      banner.classList.remove('hidden');
+    }
+    function renderSetsList() {
+      const ex = exercises.find(e => e.id === currentExerciseId);
+      const c = document.getElementById('setsContainer');
+      const daySets = logs.filter(l=>l.exerciseId===currentExerciseId && l.date===currentDate).sort((a,b)=>(a.createdAt||0)-(b.createdAt||0));
+      document.getElementById('setsCountBadge').textContent = `${daySets.length} 組`;
+      if (!daySets.length) { c.innerHTML = `<div class="bg-cardbg/60 border border-dashed border-slate-700 rounded-2xl py-8 text-center text-slate-400 text-sm">尚無紀錄，點擊下方新增一組</div>`; return; }
+
+      if (hasCustomFields(ex)) {
+        c.innerHTML = daySets.map((s,idx)=>{
+          const cf = s.customValues || {};
+          return `<div class="bg-cardbg rounded-2xl p-4 border border-slate-700/80 space-y-3">
+            <div class="flex justify-between"><span class="px-2.5 py-1 rounded-lg bg-emerald-500/15 text-emerald-400 font-bold text-xs">第 ${idx+1} 組</span><button onclick="deleteSet('${s.id}')" class="text-xs text-red-400">刪除</button></div>
+            <div class="grid grid-cols-2 gap-3">${ex.customFields.map(f=>`<div><label class="block text-[11px] text-slate-400 mb-1">${escapeHtml(f.label)} ${f.unit?`(${escapeHtml(f.unit)})`:''}</label><input type="text" inputmode="${f.inputmode||'decimal'}" value="${escapeHtml(cf[f.key]||'')}" onchange="updateCustomSetField('${s.id}','${f.key}',this.value)" class="w-full bg-slate-900 border border-slate-600 rounded-xl px-3 py-2 text-white font-semibold"></div>`).join('')}</div>
+          </div>`;
+        }).join(''); return;
+      }
+
+      c.innerHTML = daySets.map((s,idx)=>{
+        const repsArr = getSetRepsArray(s);
+        return `<div class="bg-cardbg rounded-2xl p-4 border border-slate-700/80 space-y-3">
+          <div class="flex justify-between"><span class="px-2.5 py-1 rounded-lg bg-emerald-500/15 text-emerald-400 font-bold text-xs">第 ${idx+1} 組</span><button onclick="deleteSet('${s.id}')" class="text-xs text-red-400">刪除</button></div>
+          <div><label class="block text-[11px] text-slate-400 mb-1">重量 / 強度 (lbs)</label><input type="text" inputmode="decimal" value="${escapeHtml(s.weight||'')}" onchange="updateSetField('${s.id}','weight',this.value)" class="w-full bg-slate-900 border border-slate-600 rounded-xl px-3 py-2.5 text-white font-bold"></div>
+          <div>
+            <div class="flex justify-between mb-1.5"><label class="text-[11px] text-slate-400">次數（一格一格填寫）</label><div class="flex gap-1.5"><button onclick="addRepCell('${s.id}')" class="px-2 py-0.5 rounded-lg bg-emerald-500/20 text-emerald-300 text-xs font-bold">+ 格</button><button onclick="removeRepCell('${s.id}')" class="px-2 py-0.5 rounded-lg bg-slate-800 text-slate-300 text-xs font-bold">- 格</button></div></div>
+            <div class="flex flex-wrap gap-2">${repsArr.map((r,ri)=>`<input type="text" inputmode="numeric" value="${escapeHtml(r)}" onchange="updateRepCell('${s.id}',${ri},this.value)" placeholder="#${ri+1}" class="w-16 text-center bg-slate-900 border border-slate-600 rounded-xl px-2 py-2 text-white font-bold">`).join('')}</div>
+          </div>
+          <input type="text" value="${escapeHtml(s.note||'')}" onchange="updateSetField('${s.id}','note',this.value)" placeholder="備註..." class="w-full bg-slate-900 border border-slate-600 rounded-xl px-3 py-2 text-slate-200">
+        </div>`;
+      }).join('');
+    }
+    async function addNewSet() {
+      const ex = exercises.find(e => e.id === currentExerciseId);
+      const daySets = logs.filter(l=>l.exerciseId===currentExerciseId && l.date===currentDate).sort((a,b)=>(a.createdAt||0)-(b.createdAt||0));
+      let nl;
+      if (hasCustomFields(ex)) {
+        const fk = ex.customFields[0].key; const fv = daySets.length ? (daySets[daySets.length-1].customValues?.[fk]||'') : '';
+        nl = { id: generateId('log'), exerciseId: currentExerciseId, date: currentDate, customValues: fv?{[fk]:fv}:{}, note:'', createdAt: Date.now() };
+      } else {
+        nl = { id: generateId('log'), exerciseId: currentExerciseId, date: currentDate, weight: daySets.length?(daySets[daySets.length-1].weight||''):'', repsList:[''], reps:'', note:'', createdAt: Date.now() };
+      }
+      await dbPut('logs', nl); logs.push(nl); renderSetsList(); renderHistoryList(); showToast('已新增一組');
+    }
+    async function updateSetField(id,f,v) { const t=logs.find(l=>l.id===id); if(!t)return; t[f]=v; await dbPut('logs',t); renderHistoryList(); showToast('已儲存'); }
+    async function updateCustomSetField(id,k,v) { const t=logs.find(l=>l.id===id); if(!t)return; t.customValues=t.customValues||{}; t.customValues[k]=v; await dbPut('logs',t); renderHistoryList(); showToast('已儲存'); }
+    async function addRepCell(id) { const t=logs.find(l=>l.id===id); if(!t)return; const a=[...getSetRepsArray(t)]; a.push(a[a.length-1]||''); t.repsList=a; t.reps=a.filter(Boolean).join(','); await dbPut('logs',t); renderSetsList(); renderHistoryList(); }
+    async function removeRepCell(id) { const t=logs.find(l=>l.id===id); if(!t)return; const a=[...getSetRepsArray(t)]; if(a.length<=1)return; a.pop(); t.repsList=a; t.reps=a.filter(Boolean).join(','); await dbPut('logs',t); renderSetsList(); renderHistoryList(); }
+    async function updateRepCell(id,i,v) { const t=logs.find(l=>l.id===id); if(!t)return; const a=[...getSetRepsArray(t)]; a[i]=v.trim(); t.repsList=a; t.reps=a.filter(Boolean).join(','); await dbPut('logs',t); renderHistoryList(); showToast('已儲存'); }
+    async function deleteSet(id) { await dbDelete('logs',id); logs=logs.filter(l=>l.id!==id); renderSetsList(); renderHistoryList(); showToast('已刪除'); }
+    function toggleHistorySection() { document.getElementById('historyList').classList.toggle('hidden'); document.getElementById('historyChevron').classList.toggle('rotate-180'); }
+    function renderHistoryList() {
+      const ex = exercises.find(e=>e.id===currentExerciseId);
+      const grouped = {}; logs.filter(l=>l.exerciseId===currentExerciseId).forEach(l=>{(grouped[l.date]=grouped[l.date]||[]).push(l);});
+      const dates = Object.keys(grouped).sort((a,b)=>b.localeCompare(a));
+      document.getElementById('historyCountBadge').textContent = dates.length;
+      document.getElementById('historyList').innerHTML = dates.length ? dates.map(d=>{
+        const sets = grouped[d].sort((a,b)=>(a.createdAt||0)-(b.createdAt||0));
+        return `<div onclick="currentDate='${d}';document.getElementById('workoutDateInput').value='${d}';renderDetailView();" class="bg-cardbg/70 hover:bg-slate-800 border border-slate-700/70 rounded-xl p-3 cursor-pointer"><div class="flex justify-between text-xs mb-1"><span class="font-bold text-blue-400">${d}</span><span class="text-slate-400">${sets.length} 組</span></div>${sets.map((s,i)=>`<div class="text-xs text-slate-300">#${i+1} ${escapeHtml(formatSetSummary(ex,s))}</div>`).join('')}</div>`;
+      }).join('') : `<p class="text-center text-xs text-slate-500 py-4">尚無歷史紀錄</p>`;
+    }
+
+    // ==================== 項目彈窗（分組細項肌群） ====================
+    function renderMuscleChipGroup(containerId, arr, isPrimary) {
+      document.getElementById(containerId).innerHTML = MUSCLE_GROUPS.map(g => `
+        <div class="space-y-1">
+          <div class="text-[10px] font-bold text-slate-500">${escapeHtml(g.category)}</div>
+          <div class="flex flex-wrap gap-1.5">
+            ${g.items.map(m => {
+              const active = arr.includes(m);
+              const cls = isPrimary
+                ? (active ? 'bg-rose-500/25 border-rose-400 text-rose-200' : 'bg-slate-900 border-slate-700 text-slate-400')
+                : (active ? 'bg-amber-500/25 border-amber-400 text-amber-200' : 'bg-slate-900 border-slate-700 text-slate-400');
+              return `<button type="button" onclick="toggleMuscle('${escapeHtml(m)}',${isPrimary})" class="px-2 py-1 rounded-lg text-[11px] font-semibold border ${cls}">${escapeHtml(m)}</button>`;
+            }).join('')}
+          </div>
+        </div>
+      `).join('');
+    }
+    function toggleMuscle(m, isPrimary) {
+      const target = isPrimary ? modalPrimary : modalSecondary;
+      const idx = target.indexOf(m);
+      if (idx >= 0) target.splice(idx, 1); else target.push(m);
+      renderMuscleChipGroup('modalPrimaryChips', modalPrimary, true);
+      renderMuscleChipGroup('modalSecondaryChips', modalSecondary, false);
+    }
+    function addCustomMuscle() {
+      const inp = document.getElementById('customMuscleInput');
+      const v = inp.value.trim(); if (!v) return;
+      if (!getAllMusclesFlat().includes(v)) {
+        let customGroup = MUSCLE_GROUPS.find(g => g.category === '自訂細項');
+        if (!customGroup) { customGroup = { category: '自訂細項', items: [] }; MUSCLE_GROUPS.push(customGroup); }
+        customGroup.items.push(v);
+        localStorage.setItem('gymlog_custom_muscles', JSON.stringify(customGroup.items));
+      }
+      inp.value = '';
+      renderMuscleChipGroup('modalPrimaryChips', modalPrimary, true);
+      renderMuscleChipGroup('modalSecondaryChips', modalSecondary, false);
+      showToast(`已新增細項「${v}」`);
+    }
+    function applyPdfPreset(val) {
+      const idx = parseInt(val, 10); if (isNaN(idx)) return;
+      const p = PDF_EQUIPMENT_PRESETS[idx]; if (!p) return;
+      document.getElementById('modalExerciseName').value = p.name;
+      modalPrimary = [...p.primary]; modalSecondary = [...p.secondary];
+      renderMuscleChipGroup('modalPrimaryChips', modalPrimary, true);
+      renderMuscleChipGroup('modalSecondaryChips', modalSecondary, false);
+      showToast(`已帶入 ${p.name}`);
+    }
+    function renderModalPreview(ex) {
+      document.getElementById('modalImagePreview').innerHTML = modalTempImage ? `<img src="${modalTempImage}" class="w-full h-full object-cover">` : `<span class="text-4xl">${ex?.emoji||'🏋️'}</span>`;
+    }
+    function openExerciseModal(id=null) {
+      editingExerciseId = id; modalImageChanged = false;
+      document.getElementById('pdfPresetSelect').value = '';
+      const del = document.getElementById('modalDeleteBtn');
+      if (id) {
+        const ex = exercises.find(e=>e.id===id); if(!ex)return;
+        document.getElementById('modalTitle').textContent = '編輯健身項目';
+        document.getElementById('modalExerciseName').value = ex.name;
+        modalTempImage = ex.customImage || null;
+        modalPrimary = [...getPrimaryMuscles(ex)]; modalSecondary = [...getSecondaryMuscles(ex)];
+        del.classList.remove('hidden'); renderModalPreview(ex);
+      } else {
+        document.getElementById('modalTitle').textContent = '新增健身項目';
+        document.getElementById('modalExerciseName').value = '';
+        modalTempImage = null; modalPrimary = []; modalSecondary = [];
+        del.classList.add('hidden'); renderModalPreview(null);
+      }
+      renderMuscleChipGroup('modalPrimaryChips', modalPrimary, true);
+      renderMuscleChipGroup('modalSecondaryChips', modalSecondary, false);
+      const m = document.getElementById('exerciseModal'); m.classList.remove('hidden'); m.classList.add('flex');
+    }
+    function closeExerciseModal() { const m=document.getElementById('exerciseModal'); m.classList.add('hidden'); m.classList.remove('flex'); }
+    async function handleModalImageSelect(e) { const f=e.target.files[0]; if(!f)return; modalTempImage=await fileToDataURL(f); modalImageChanged=true; renderModalPreview(editingExerciseId?exercises.find(x=>x.id===editingExerciseId):null); }
+    function resetModalImageToDefault() { modalTempImage=null; modalImageChanged=true; renderModalPreview(null); }
+    async function saveExerciseFromModal() {
+      const name = document.getElementById('modalExerciseName').value.trim();
+      if (!name) return showToast('請輸入項目名稱', true);
+      const presetIdx = parseInt(document.getElementById('pdfPresetSelect').value, 10);
+      const presetTip = !isNaN(presetIdx) ? PDF_EQUIPMENT_PRESETS[presetIdx]?.tip : '';
+      if (editingExerciseId) {
+        const ex = exercises.find(e=>e.id===editingExerciseId);
+        ex.name = name; ex.primaryMuscles = [...modalPrimary]; ex.secondaryMuscles = [...modalSecondary]; ex.muscles = [...modalPrimary];
+        if (!ex.description && presetTip) ex.description = presetTip;
+        if (modalImageChanged) ex.customImage = modalTempImage;
+        await dbPut('exercises', ex); renderHomeGrid(); if (currentExerciseId === ex.id) renderDetailView(); showToast('已更新項目');
+      } else {
+        const newEx = { id: generateId('ex'), name, emoji:'🏋️', customImage: modalTempImage, description: presetTip||'', primaryMuscles:[...modalPrimary], secondaryMuscles:[...modalSecondary], muscles:[...modalPrimary], refImages:[], restSeconds:90, order:exercises.length+1 };
+        await dbPut('exercises', newEx); exercises.push(newEx); renderHomeGrid(); showToast('已新增項目');
+      }
+      closeExerciseModal();
+    }
+    async function deleteCurrentModalExercise() {
+      if (!editingExerciseId) return; const id = editingExerciseId;
+      await dbDelete('exercises', id); exercises = exercises.filter(e=>e.id!==id);
+      for (const l of logs.filter(x=>x.exerciseId===id)) await dbDelete('logs', l.id);
+      logs = logs.filter(x=>x.exerciseId!==id); closeExerciseModal();
+      currentExerciseId===id ? goHome() : renderHomeGrid(); showToast('已刪除');
+    }
+    function triggerQuickImageUpload() { if (currentExerciseId) document.getElementById('quickImageInput').click(); }
+    document.getElementById('quickImageInput').addEventListener('change', async (e) => {
+      const f = e.target.files[0]; e.target.value=''; if (!f || !currentExerciseId) return;
+      const ex = exercises.find(x=>x.id===currentExerciseId); ex.customImage = await fileToDataURL(f);
+      await dbPut('exercises', ex); renderDetailView(); showToast('主圖已更新');
+    });
+
+    // ==================== 統計資料 ====================
+    function getStatsDateRange(period, offset) {
+      const now = new Date();
+      if (period === 'all') return { start:'0000-01-01', end:'9999-12-31', label:'全部歷史紀錄' };
+      if (period === 'week') {
+        const day = now.getDay();
+        const s = new Date(now.getFullYear(), now.getMonth(), now.getDate() + (day===0?-6:1-day) + offset*7);
+        const e = new Date(s.getFullYear(), s.getMonth(), s.getDate()+6);
+        return { start: formatDateYMD(s), end: formatDateYMD(e), label: `${formatDateYMD(s).slice(5)} ～ ${formatDateYMD(e).slice(5)}${offset===0?'（本週）':''}` };
+      }
+      if (period === 'month') {
+        const t = new Date(now.getFullYear(), now.getMonth()+offset, 1);
+        return { start: formatDateYMD(new Date(t.getFullYear(),t.getMonth(),1)), end: formatDateYMD(new Date(t.getFullYear(),t.getMonth()+1,0)), label: `${t.getFullYear()} 年 ${t.getMonth()+1} 月` };
+      }
+      const qTotal = now.getFullYear()*4 + Math.floor(now.getMonth()/3) + offset;
+      const y = Math.floor(qTotal/4), q = qTotal%4;
+      return { start: formatDateYMD(new Date(y,q*3,1)), end: formatDateYMD(new Date(y,q*3+3,0)), label: `${y} 年 Q${q+1}` };
+    }
+    function setStatsPeriod(p) { statsPeriod = p; statsOffset = 0; renderStatsView(); }
+    function shiftStatsOffset(d) { if (statsPeriod !== 'all') { statsOffset += d; renderStatsView(); } }
+
+    function renderStatsView() {
+      document.querySelectorAll('.stats-period-btn').forEach(b => b.className = `stats-period-btn py-2 rounded-xl text-xs font-bold ${b.dataset.period===statsPeriod?'bg-accent text-slate-950':'text-slate-400'}`);
+      const { start, end, label } = getStatsDateRange(statsPeriod, statsOffset);
+      document.getElementById('statsRangeLabel').textContent = label;
+      const filtered = logs.filter(l => l.date >= start && l.date <= end);
+      const exMap = new Map(exercises.map(e => [e.id, e]));
+      const points = {}; let totalPoints = 0;
+      for (const l of filtered) {
+        const ex = exMap.get(l.exerciseId); if (!ex) continue;
+        for (const m of getPrimaryMuscles(ex)) { points[m] = (points[m]||0) + 1; totalPoints += 1; }
+        for (const m of getSecondaryMuscles(ex)) { points[m] = (points[m]||0) + 0.5; totalPoints += 0.5; }
+      }
+      document.getElementById('kpiDays').textContent = new Set(filtered.map(l=>l.date)).size;
+      document.getElementById('kpiSets').textContent = filtered.length;
+      document.getElementById('kpiPoints').textContent = totalPoints.toFixed(1).replace(/\.0$/,'');
+
+      const maxV = Math.max(...Object.values(points), 1);
+      document.getElementById('bodyMapContainer').innerHTML =
+        buildAnnotatedMapHTML('front', '正面解剖圖', points, maxV, false) +
+        buildAnnotatedMapHTML('back', '背面解剖圖', points, maxV, false);
+
+      const rows = getAllMusclesFlat().map(m => ({ m, v: points[m] || 0 })).filter(r => r.v > 0).sort((a,b) => b.v - a.v);
+      document.getElementById('muscleStatsList').innerHTML = rows.length ? rows.map(r => `
+        <div class="space-y-1">
+          <div class="flex justify-between text-xs"><span class="text-slate-200 font-semibold">${escapeHtml(r.m)}</span><span class="text-emerald-400 font-bold">+${r.v.toFixed(1).replace(/\.0$/,'')} 分</span></div>
+          <div class="w-full h-2.5 bg-slate-900 rounded-full overflow-hidden"><div class="h-full rounded-full" style="width:${Math.max(Math.round(r.v/maxV*100),4)}%;background:${heatColor(r.v,maxV)}"></div></div>
+        </div>`).join('') : `<p class="text-center text-xs text-slate-500 py-4">此期間尚無細項肌群積分</p>`;
+
+      const exStats = new Map();
+      for (const l of filtered) { const cur=exStats.get(l.exerciseId)||{sets:0,days:new Set()}; cur.sets++; cur.days.add(l.date); exStats.set(l.exerciseId,cur); }
+      const exRows = [...exStats.entries()].map(([id,s])=>({ex:exMap.get(id),id,...s,days:s.days.size})).filter(x=>x.ex).sort((a,b)=>b.sets-a.sets);
+      document.getElementById('exerciseStatsList').innerHTML = exRows.length ? exRows.map(r=>`
+        <div onclick="openDetailView('${r.id}')" class="flex justify-between items-center p-3 rounded-xl bg-slate-900/75 border border-slate-700/70 cursor-pointer">
+          <div class="min-w-0 pr-2"><div class="text-sm font-bold text-white truncate">${escapeHtml(r.ex.name)}</div><div class="text-[11px] text-slate-400 truncate">主:${getPrimaryMuscles(r.ex).join('/')||'-'} • 輔:${getSecondaryMuscles(r.ex).join('/')||'-'}</div></div>
+          <div class="text-right shrink-0"><div class="text-sm font-extrabold text-emerald-400">${r.sets} 組</div><div class="text-[10px] text-slate-400">${r.days} 天</div></div>
+        </div>`).join('') : `<p class="text-center text-xs text-slate-500 py-4">此期間尚無紀錄</p>`;
+    }
+
+    // ==================== 自訂欄位與備份 ====================
+    function openFieldsModal() { const ex=exercises.find(e=>e.id===currentExerciseId); if(!ex)return; tempCustomFields=hasCustomFields(ex)?ex.customFields.map(f=>({...f})):[]; renderFieldsEditor(); const m=document.getElementById('fieldsModal'); m.classList.remove('hidden'); m.classList.add('flex'); }
+    function closeFieldsModal() { const m=document.getElementById('fieldsModal'); m.classList.add('hidden'); m.classList.remove('flex'); }
+    function renderFieldsEditor() {
+      document.getElementById('fieldsEditorList').innerHTML = tempCustomFields.length ? tempCustomFields.map((f,i)=>`<div class="flex gap-2 items-center"><input value="${escapeHtml(f.label)}" onchange="tempCustomFields[${i}].label=this.value" placeholder="名稱" class="flex-1 bg-slate-900 border border-slate-600 rounded-lg px-2 py-1.5 text-sm text-white"><input value="${escapeHtml(f.unit||'')}" onchange="tempCustomFields[${i}].unit=this.value" placeholder="單位" class="w-20 bg-slate-900 border border-slate-600 rounded-lg px-2 py-1.5 text-sm text-white"><button onclick="tempCustomFields.splice(${i},1);renderFieldsEditor()" class="text-red-400 px-2">✕</button></div>`).join('') : `<p class="text-xs text-slate-400 text-center py-4">預設重訓模式</p>`;
+    }
+    function addFieldEditorRow() { tempCustomFields.push({key:'cf_'+Date.now(),label:'',unit:'',inputmode:'decimal'}); renderFieldsEditor(); }
+    function applyFieldTemplate(t) { tempCustomFields = t==='running'?DEFAULT_RUNNING_FIELDS.map(f=>({...f})):[]; renderFieldsEditor(); }
+    async function saveFieldsFromModal() { const ex=exercises.find(e=>e.id===currentExerciseId); if(!ex)return; const c=tempCustomFields.filter(f=>f.label&&f.label.trim()); if(c.length) ex.customFields=c; else delete ex.customFields; await dbPut('exercises',ex); closeFieldsModal(); renderDetailView(); showToast('欄位已儲存'); }
+
+    function openBackupModal() { const m=document.getElementById('backupModal'); m.classList.remove('hidden'); m.classList.add('flex'); }
+    function closeBackupModal() { const m=document.getElementById('backupModal'); m.classList.add('hidden'); m.classList.remove('flex'); }
+    function csvEscape(v) { const s=String(v??''); return (s.includes(',')||s.includes('"')||s.includes('\n'))?'"'+s.replace(/"/g,'""')+'"':s; }
+    function exportCSV() {
+      const exMap = new Map(exercises.map(e=>[e.id,e]));
+      const rows = [['日期','項目名稱','磅數','次數格','備註']];
+      for (const l of logs) rows.push([l.date, exMap.get(l.exerciseId)?.name||'', l.weight||'', getSetRepsArray(l).join('/'), l.note||'']);
+      const a=document.createElement('a'); a.href=URL.createObjectURL(new Blob(['\uFEFF'+rows.map(r=>r.map(csvEscape).join(',')).join('\r\n')],{type:'text/csv;charset=utf-8;'})); a.download=`GymLog_${getTodayString()}.csv`; a.click(); closeBackupModal(); showToast('CSV 已匯出');
+    }
+    async function exportBackup() {
+      const a=document.createElement('a'); a.href=URL.createObjectURL(new Blob([JSON.stringify({app:'GymLogPWA',version:6,exportedAt:new Date().toISOString(),exercises,logs})],{type:'application/json'})); a.download=`GymLog_Backup_${getTodayString()}.json`; a.click(); closeBackupModal(); showToast('JSON 已匯出');
+    }
+    document.getElementById('importFileInput').addEventListener('change', async (e) => {
+      const f=e.target.files[0]; e.target.value=''; if(!f)return;
+      const data=JSON.parse(await f.text()); if(!Array.isArray(data.exercises)||!Array.isArray(data.logs)) return showToast('格式不正確',true);
+      await dbClear('exercises'); await dbClear('logs');
+      for(const ex of data.exercises) await dbPut('exercises',ex);
+      for(const l of data.logs) await dbPut('logs',l);
+      exercises=data.exercises.sort((a,b)=>(a.order||999)-(b.order||999)); logs=data.logs; renderHomeGrid(); closeBackupModal(); showToast('還原成功');
+    });
+
+    window.addEventListener('DOMContentLoaded', initApp);
+  </script>
+</body>
+</html>
