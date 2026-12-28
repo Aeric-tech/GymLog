@@ -1,0 +1,1986 @@
+<!DOCTYPE html>
+<html lang="zh-Hant" class="dark">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover">
+
+  <!-- iPhone PWA 專屬設定 -->
+  <meta name="apple-mobile-web-app-capable" content="yes">
+  <meta name="mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+  <meta name="apple-mobile-web-app-title" content="健身記事本">
+  <meta name="theme-color" content="#0F172A">
+
+  <title>健身記事本 - GymLog</title>
+
+  <!-- Tailwind CSS -->
+  <script src="https://cdn.tailwindcss.com"></script>
+  <!-- SortableJS (支援 iPhone 觸控與電腦滑鼠流暢拖曳排序) -->
+  <script src="https://cdn.jsdelivr.net/npm/sortablejs@1.15.2/Sortable.min.js"></script>
+  <script>
+    tailwind.config = {
+      darkMode: 'class',
+      theme: {
+        extend: {
+          colors: {
+            slatebg: '#0F172A',
+            cardbg: '#1E293B',
+            accent: '#10B981',
+            accentHover: '#059669',
+            electric: '#3B82F6',
+          },
+          fontFamily: {
+            sans: ['-apple-system', 'BlinkMacSystemFont', '"Segoe UI"', 'Roboto', '"Helvetica Neue"', 'Arial', 'sans-serif'],
+          }
+        }
+      }
+    }
+  </script>
+
+  <style>
+    :root {
+      --sat: env(safe-area-inset-top);
+      --sab: env(safe-area-inset-bottom);
+      --sal: env(safe-area-inset-left);
+      --sar: env(safe-area-inset-right);
+    }
+
+    body {
+      background-color: #0F172A;
+      color: #F8FAFC;
+      -webkit-tap-highlight-color: transparent;
+      overscroll-behavior-y: none;
+      padding-bottom: calc(2rem + var(--sab));
+    }
+
+    .sticky-header {
+      padding-top: calc(0.75rem + var(--sat));
+      background-color: rgba(15, 23, 42, 0.88);
+      backdrop-filter: blur(12px);
+      -webkit-backdrop-filter: blur(12px);
+    }
+
+    input, textarea, select {
+      font-size: 16px !important;
+    }
+
+    .no-scrollbar::-webkit-scrollbar {
+      display: none;
+    }
+    .no-scrollbar {
+      -ms-overflow-style: none;
+      scrollbar-width: none;
+    }
+
+    .tap-card:active {
+      transform: scale(0.97);
+      transition: transform 0.1s ease;
+    }
+
+    .sortable-ghost {
+      opacity: 0.35;
+      border: 2px dashed #10B981 !important;
+      transform: scale(0.98);
+    }
+    .sortable-chosen {
+      box-shadow: 0 12px 28px rgba(0, 0, 0, 0.55);
+      z-index: 20;
+    }
+    .drag-handle {
+      touch-action: none;
+    }
+
+    @keyframes fadeSlideUp {
+      from { opacity: 0; transform: translate(-50%, 16px); }
+      to { opacity: 1; transform: translate(-50%, 0); }
+    }
+    .toast-enter {
+      animation: fadeSlideUp 0.25s ease-out forwards;
+    }
+  </style>
+</head>
+<body class="min-h-screen antialiased selection:bg-accent/30 selection:text-emerald-200">
+
+  <!-- 全域 Toast 提示容器 -->
+  <div id="toast" class="fixed bottom-8 left-1/2 -translate-x-1/2 z-50 hidden px-5 py-3 rounded-full bg-emerald-500 text-slate-950 font-semibold text-sm shadow-2xl shadow-emerald-500/25 whitespace-nowrap">
+    已儲存
+  </div>
+
+  <!-- 隱藏的共用檔案上傳輸入框 -->
+  <input type="file" id="importFileInput" accept=".json,application/json" class="hidden">
+  <input type="file" id="importCsvInput" accept=".csv,text/csv" class="hidden">
+  <input type="file" id="quickImageInput" accept="image/png, image/jpeg, image/gif, image/webp" class="hidden">
+
+  <!-- ==================== 視圖 1：首頁（項目總覽） ==================== -->
+  <div id="homeView" class="max-w-3xl mx-auto">
+    <header class="sticky top-0 z-30 sticky-header px-4 pb-3 border-b border-slate-800/80">
+      <div class="flex items-center justify-between gap-2">
+        <div class="flex items-center gap-2.5 min-w-0">
+          <div class="w-9 h-9 rounded-xl bg-gradient-to-br from-emerald-400 to-teal-600 flex items-center justify-center shadow-lg shadow-emerald-500/20 shrink-0">
+            <svg class="w-5 h-5 text-slate-950" fill="none" stroke="currentColor" stroke-width="2.5" viewBox="0 0 24 24">
+              <path stroke-linecap="round" stroke-linejoin="round" d="M3 10h2m14 0h2M7 6v12M17 6v12M7 12h10" />
+            </svg>
+          </div>
+          <div class="truncate">
+            <h1 class="text-lg font-bold tracking-tight text-white leading-tight truncate">健身記事本</h1>
+            <p class="text-[11px] text-slate-400 font-medium truncate">離線深色版 • GymLog</p>
+          </div>
+        </div>
+
+        <div class="flex items-center gap-1.5 shrink-0">
+          <button onclick="openStatsView()" class="px-2.5 py-2 rounded-xl bg-blue-500/15 hover:bg-blue-500/25 active:bg-blue-500/30 border border-blue-500/35 text-xs font-semibold text-blue-300 flex items-center gap-1 transition shadow-sm">
+            <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+              <path stroke-linecap="round" stroke-linejoin="round" d="M9 19v-6a2 2 0 00-2-2H5a2 2 0 00-2 2v6a2 2 0 002 2h2a2 2 0 002-2zm0 0V9a2 2 0 012-2h2a2 2 0 012 2v10m-6 0a2 2 0 002 2h2a2 2 0 002-2m0 0V5a2 2 0 012-2h2a2 2 0 012 2v14a2 2 0 01-2 2h-2a2 2 0 01-2-2z"/>
+            </svg>
+            <span>統計</span>
+          </button>
+
+          <button onclick="openBackupModal()" class="px-2.5 py-2 rounded-xl bg-slate-800 hover:bg-slate-700 active:bg-slate-600 border border-slate-700 text-xs font-semibold text-slate-100 flex items-center gap-1 transition shadow-sm">
+            <svg class="w-4 h-4 text-emerald-400" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+              <path stroke-linecap="round" stroke-linejoin="round" d="M4 7v10c0 2.21 3.582 4 8 4s8-1.79 8-4V7M4 7c0 2.21 3.582 4 8 4s8-1.79 8-4M4 7c0-2.21 3.582-4 8-4s8 1.79 8 4m0 5c0 2.21-3.582 4-8 4s-8-1.79-8-4"/>
+            </svg>
+            <span>備份</span>
+          </button>
+        </div>
+      </div>
+    </header>
+
+    <main class="px-4 pt-4 pb-24">
+      <div class="flex items-center justify-between mb-3">
+        <span class="text-xs font-semibold uppercase tracking-wider text-slate-400">
+          我的訓練項目 (<span id="exerciseCount">0</span>)
+        </span>
+        <span class="text-[11px] text-slate-400 flex items-center gap-1">
+          <span class="inline-block px-1 py-0.5 rounded bg-slate-800 border border-slate-700 text-slate-300 leading-none">⋮⋮</span>
+          拖曳手把可排序
+        </span>
+      </div>
+
+      <div id="exerciseGrid" class="grid grid-cols-2 sm:grid-cols-3 gap-3.5"></div>
+    </main>
+
+    <div class="fixed right-5 z-30" style="bottom: calc(1.25rem + var(--sab));">
+      <button onclick="openExerciseModal()" class="flex items-center gap-2 px-5 py-3.5 rounded-full bg-accent hover:bg-accentHover active:scale-95 text-slate-950 font-bold text-sm shadow-xl shadow-emerald-500/30 transition">
+        <svg class="w-5 h-5" fill="none" stroke="currentColor" stroke-width="2.5" viewBox="0 0 24 24">
+          <path stroke-linecap="round" stroke-linejoin="round" d="M12 4v16m8-8H4"/>
+        </svg>
+        <span>新增項目</span>
+      </button>
+    </div>
+  </div>
+
+  <!-- ==================== 視圖 2：項目內頁（訓練紀錄） ==================== -->
+  <div id="detailView" class="hidden max-w-3xl mx-auto">
+    <header class="sticky top-0 z-30 sticky-header px-3 pb-3 border-b border-slate-800/80">
+      <div class="flex items-center justify-between gap-2">
+        <button onclick="goHome()" class="flex items-center gap-1 px-2.5 py-2 -ml-1 rounded-xl text-slate-300 hover:bg-slate-800 active:bg-slate-700 transition">
+          <svg class="w-5 h-5" fill="none" stroke="currentColor" stroke-width="2.5" viewBox="0 0 24 24">
+            <path stroke-linecap="round" stroke-linejoin="round" d="M15 19l-7-7 7-7"/>
+          </svg>
+          <span class="text-sm font-semibold">返回</span>
+        </button>
+
+        <h2 id="detailTitle" class="text-base font-bold text-white truncate flex-1 text-center px-1">項目名稱</h2>
+
+        <button onclick="triggerQuickImageUpload()" class="px-2.5 py-2 rounded-xl bg-slate-800 hover:bg-slate-700 active:bg-slate-600 border border-slate-700 text-xs font-medium text-emerald-400 flex items-center gap-1 shrink-0 transition">
+          <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+            <path stroke-linecap="round" stroke-linejoin="round" d="M4 16l4.586-4.586a2 2 0 012.828 0L16 16m-2-2l1.586-1.586a2 2 0 012.828 0L20 14m-6-6h.01M6 20h12a2 2 0 002-2V6a2 2 0 00-2-2H6a2 2 0 00-2 2v12a2 2 0 002 2z"/>
+          </svg>
+          <span>換圖</span>
+        </button>
+      </div>
+    </header>
+
+    <main class="px-4 pt-4 pb-28 space-y-4">
+      <div class="relative w-full h-52 sm:h-64 rounded-2xl bg-cardbg border border-slate-700/80 overflow-hidden flex items-center justify-center shadow-inner">
+        <div id="detailImageContainer" onclick="triggerQuickImageUpload()" title="點擊更換圖片" class="w-full h-full flex items-center justify-center p-2 cursor-pointer"></div>
+        <button onclick="triggerQuickImageUpload()" class="absolute bottom-3 right-3 px-3 py-1.5 rounded-full bg-slate-900/80 backdrop-blur border border-slate-600/80 text-xs text-slate-200 flex items-center gap-1.5 hover:bg-slate-800 transition">
+          <svg class="w-3.5 h-3.5 text-emerald-400" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+            <path stroke-linecap="round" stroke-linejoin="round" d="M3 9a2 2 0 012-2h.93a2 2 0 001.664-.89l.812-1.22A2 2 0 0110.07 4h3.86a2 2 0 011.664.89l.812 1.22A2 2 0 0018.07 7H19a2 2 0 012 2v9a2 2 0 01-2 2H5a2 2 0 01-2-2V9z"/>
+            <path stroke-linecap="round" stroke-linejoin="round" d="M15 13a3 3 0 11-6 0 3 3 0 016 0z"/>
+          </svg>
+          更換 PNG / GIF
+        </button>
+      </div>
+
+      <!-- 目標肌群標籤顯示（點擊可編輯項目修改） -->
+      <div id="detailMuscleTags" onclick="openExerciseModal(currentExerciseId)" class="flex flex-wrap items-center gap-1.5 cursor-pointer"></div>
+
+      <div class="bg-cardbg rounded-2xl p-3.5 border border-slate-700/80 space-y-2">
+        <div class="flex items-center justify-between">
+          <div class="flex items-center gap-2 text-amber-400">
+            <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+              <path stroke-linecap="round" stroke-linejoin="round" d="M11 5H6a2 2 0 00-2 2v11a2 2 0 002 2h11a2 2 0 002-2v-5m-1.414-9.414a2 2 0 112.828 2.828L11.828 15H9v-2.828l8.586-8.586z"/>
+            </svg>
+            <span class="text-xs font-bold tracking-wide">動作說明與發力提醒</span>
+          </div>
+          <span id="descSaveStatus" class="text-[11px] text-slate-500">離開輸入框自動儲存</span>
+        </div>
+        <textarea id="exerciseDescInput" rows="2" onchange="saveExerciseDescription()" placeholder="例如：椅背高度調到第 4 格、握距寬握、肩胛骨下沉夾緊、下放慢 3 秒..." class="w-full bg-slate-900/90 border border-slate-700 rounded-xl px-3 py-2 text-slate-200 placeholder-slate-500 focus:outline-none focus:border-amber-400 resize-y leading-relaxed"></textarea>
+      </div>
+
+      <div class="bg-cardbg rounded-2xl p-3.5 border border-slate-700/80 flex items-center justify-between gap-3">
+        <div class="flex items-center gap-2 text-slate-300">
+          <svg class="w-5 h-5 text-electric" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+            <path stroke-linecap="round" stroke-linejoin="round" d="M8 7V3m8 4V3m-9 8h10M5 21h14a2 2 0 002-2V7a2 2 0 00-2-2H5a2 2 0 00-2 2v12a2 2 0 002 2z"/>
+          </svg>
+          <span class="text-sm font-semibold">訓練日期</span>
+        </div>
+        <div class="flex items-center gap-2">
+          <input type="date" id="workoutDateInput" onchange="onDateChange()" class="bg-slate-900 border border-slate-600 rounded-xl px-3 py-2 text-white font-semibold focus:outline-none focus:border-emerald-400">
+          <button onclick="setTodayDate()" class="px-2.5 py-2 rounded-xl bg-slate-800 hover:bg-slate-700 text-xs font-medium text-emerald-400 border border-slate-700">今天</button>
+        </div>
+      </div>
+
+      <div id="lastWorkoutBanner" class="hidden bg-blue-500/10 border border-blue-500/30 rounded-2xl p-3.5">
+        <div class="flex items-center gap-1.5 text-xs font-bold text-blue-400 mb-1.5">
+          <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+            <path stroke-linecap="round" stroke-linejoin="round" d="M13 16h-1v-4h-1m1-4h.01M21 12a9 9 0 11-18 0 9 9 0 0118 0z"/>
+          </svg>
+          <span id="lastWorkoutTitle">上次訓練參考</span>
+        </div>
+        <div id="lastWorkoutSummary" class="text-sm text-slate-200 space-y-1"></div>
+      </div>
+
+      <section>
+        <div class="flex items-center justify-between mb-2.5 px-1 gap-2">
+          <h3 class="text-sm font-bold text-white flex items-center gap-2">
+            <span>組數紀錄</span>
+            <span id="setsCountBadge" class="px-2 py-0.5 text-xs rounded-full bg-slate-800 text-emerald-400 border border-slate-700">0 組</span>
+          </h3>
+          <button onclick="openFieldsModal()" class="px-2.5 py-1.5 rounded-xl bg-slate-800 hover:bg-slate-700 active:bg-slate-600 border border-slate-600 text-xs font-semibold text-emerald-400 flex items-center gap-1 transition">
+            <svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+              <path stroke-linecap="round" stroke-linejoin="round" d="M12 6V4m0 2a2 2 0 100 4m0-4a2 2 0 110 4m-6 8a2 2 0 100-4m0 4a2 2 0 110-4m0 4v2m0-6V4m6 6v10m6-2a2 2 0 100-4m0 4a2 2 0 110-4m0 4v2m0-6V4"/>
+            </svg>
+            <span>管理欄位</span>
+          </button>
+        </div>
+
+        <div id="setsContainer" class="space-y-3"></div>
+
+        <button id="addSetBtn" onclick="addNewSet()" class="mt-4 w-full py-4 rounded-2xl bg-accent hover:bg-accentHover active:scale-[0.98] text-slate-950 font-bold text-base shadow-lg shadow-emerald-500/20 flex items-center justify-center gap-2 transition">
+          <svg class="w-5 h-5" fill="none" stroke="currentColor" stroke-width="2.5" viewBox="0 0 24 24">
+            <path stroke-linecap="round" stroke-linejoin="round" d="M12 4v16m8-8H4"/>
+          </svg>
+          <span id="addSetBtnText">新增一組（只複製磅數）</span>
+        </button>
+      </section>
+
+      <section class="pt-4 border-t border-slate-800/80">
+        <button onclick="toggleHistorySection()" class="w-full flex items-center justify-between px-3 py-3 rounded-2xl bg-cardbg border border-slate-700/70 hover:bg-slate-800/80 transition">
+          <div class="flex items-center gap-2">
+            <svg class="w-5 h-5 text-slate-400" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+              <path stroke-linecap="round" stroke-linejoin="round" d="M12 8v4l3 3m6-3a9 9 0 11-18 0 9 9 0 0118 0z"/>
+            </svg>
+            <span class="text-sm font-bold text-slate-200">過往歷史訓練紀錄</span>
+            <span id="historyCountBadge" class="px-2 py-0.5 text-xs rounded-full bg-slate-900 text-slate-400">0</span>
+          </div>
+          <svg id="historyChevron" class="w-5 h-5 text-slate-400 transition-transform duration-200" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+            <path stroke-linecap="round" stroke-linejoin="round" d="M19 9l-7 7-7-7"/>
+          </svg>
+        </button>
+
+        <div id="historyList" class="hidden mt-3 space-y-2.5"></div>
+      </section>
+    </main>
+  </div>
+
+  <!-- ==================== 視圖 3：統計資料中心 ==================== -->
+  <div id="statsView" class="hidden max-w-3xl mx-auto">
+    <header class="sticky top-0 z-30 sticky-header px-3 pb-3 border-b border-slate-800/80">
+      <div class="flex items-center justify-between gap-2">
+        <button onclick="goHome()" class="flex items-center gap-1 px-2.5 py-2 -ml-1 rounded-xl text-slate-300 hover:bg-slate-800 active:bg-slate-700 transition">
+          <svg class="w-5 h-5" fill="none" stroke="currentColor" stroke-width="2.5" viewBox="0 0 24 24">
+            <path stroke-linecap="round" stroke-linejoin="round" d="M15 19l-7-7 7-7"/>
+          </svg>
+          <span class="text-sm font-semibold">返回</span>
+        </button>
+
+        <h2 class="text-base font-bold text-white flex-1 text-center">統計資料</h2>
+        <div class="w-16"></div>
+      </div>
+    </header>
+
+    <main class="px-4 pt-4 pb-20 space-y-5">
+      <!-- 時間區間切換：週 / 月 / 季 / 全部 -->
+      <div class="bg-cardbg rounded-2xl p-1.5 border border-slate-700/80 grid grid-cols-4 gap-1">
+        <button data-period="week" onclick="setStatsPeriod('week')" class="stats-period-btn py-2 rounded-xl text-xs font-bold transition">本週</button>
+        <button data-period="month" onclick="setStatsPeriod('month')" class="stats-period-btn py-2 rounded-xl text-xs font-bold transition">本月</button>
+        <button data-period="quarter" onclick="setStatsPeriod('quarter')" class="stats-period-btn py-2 rounded-xl text-xs font-bold transition">本季</button>
+        <button data-period="all" onclick="setStatsPeriod('all')" class="stats-period-btn py-2 rounded-xl text-xs font-bold transition">全部</button>
+      </div>
+
+      <!-- 區間切換器 (上一週 / 下一週 等) -->
+      <div class="flex items-center justify-between px-1">
+        <button id="statsPrevBtn" onclick="shiftStatsOffset(-1)" class="px-3 py-1.5 rounded-xl bg-slate-800 hover:bg-slate-700 border border-slate-700 text-xs font-semibold text-slate-200">← 上一期</button>
+        <div id="statsRangeLabel" class="text-xs font-bold text-emerald-400 text-center"></div>
+        <button id="statsNextBtn" onclick="shiftStatsOffset(1)" class="px-3 py-1.5 rounded-xl bg-slate-800 hover:bg-slate-700 border border-slate-700 text-xs font-semibold text-slate-200">下一期 →</button>
+      </div>
+
+      <!-- 總覽 KPI 卡片 -->
+      <div class="grid grid-cols-3 gap-3">
+        <div class="bg-cardbg rounded-2xl p-3.5 border border-slate-700/80 text-center">
+          <p class="text-[11px] font-semibold text-slate-400">訓練天數</p>
+          <p id="kpiDays" class="text-2xl font-extrabold text-white mt-1">0</p>
+          <p class="text-[10px] text-slate-500 mt-0.5">天</p>
+        </div>
+        <div class="bg-cardbg rounded-2xl p-3.5 border border-slate-700/80 text-center">
+          <p class="text-[11px] font-semibold text-slate-400">總累積組數</p>
+          <p id="kpiSets" class="text-2xl font-extrabold text-emerald-400 mt-1">0</p>
+          <p class="text-[10px] text-slate-500 mt-0.5">組 (+1/組)</p>
+        </div>
+        <div class="bg-cardbg rounded-2xl p-3.5 border border-slate-700/80 text-center">
+          <p class="text-[11px] font-semibold text-slate-400">有練項目</p>
+          <p id="kpiExercises" class="text-2xl font-extrabold text-blue-400 mt-1">0</p>
+          <p class="text-[10px] text-slate-500 mt-0.5">項</p>
+        </div>
+      </div>
+
+      <!-- 肌群累積統計 (+1 模式切換) -->
+      <section class="bg-cardbg rounded-2xl p-4 border border-slate-700/80 space-y-3">
+        <div class="flex items-center justify-between gap-2">
+          <div>
+            <h3 class="text-sm font-bold text-white">肌群累積統計</h3>
+            <p class="text-[11px] text-slate-400 mt-0.5">依各項目對應肌群自動累計</p>
+          </div>
+          <div class="flex items-center bg-slate-900 rounded-xl p-0.5 border border-slate-700 text-[11px] font-bold">
+            <button id="modeSetsBtn" onclick="setStatsCountMode('sets')" class="px-2.5 py-1 rounded-lg transition">依組數 +1</button>
+            <button id="modeDaysBtn" onclick="setStatsCountMode('days')" class="px-2.5 py-1 rounded-lg transition">依次數 +1</button>
+          </div>
+        </div>
+
+        <div id="muscleStatsList" class="space-y-2.5 pt-1"></div>
+      </section>
+
+      <!-- 各項目統計排行 -->
+      <section class="bg-cardbg rounded-2xl p-4 border border-slate-700/80 space-y-3">
+        <div>
+          <h3 class="text-sm font-bold text-white">各項目統計</h3>
+          <p class="text-[11px] text-slate-400 mt-0.5">顯示此期間內實際做過的項目、組數與訓練日數</p>
+        </div>
+
+        <div id="exerciseStatsList" class="space-y-2.5"></div>
+      </section>
+    </main>
+  </div>
+
+  <!-- ==================== 彈窗：新增 / 編輯健身項目 ==================== -->
+  <div id="exerciseModal" class="fixed inset-0 z-50 hidden items-center justify-center p-4 bg-black/75 backdrop-blur-sm">
+    <div class="w-full max-w-md bg-cardbg rounded-3xl border border-slate-700 shadow-2xl overflow-hidden flex flex-col max-h-[88vh]">
+      <div class="px-5 py-4 border-b border-slate-700/80 flex items-center justify-between shrink-0">
+        <h3 id="modalTitle" class="text-base font-bold text-white">編輯健身項目</h3>
+        <button onclick="closeExerciseModal()" class="p-1.5 rounded-full text-slate-400 hover:bg-slate-700 hover:text-white">
+          <svg class="w-5 h-5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+            <path stroke-linecap="round" stroke-linejoin="round" d="M6 18L18 6M6 6l12 12"/>
+          </svg>
+        </button>
+      </div>
+
+      <div class="p-5 space-y-4 overflow-y-auto flex-1">
+        <div>
+          <label class="block text-xs font-semibold text-slate-400 mb-1.5">項目名稱</label>
+          <input type="text" id="modalExerciseName" placeholder="例如：Lat Pulldown" class="w-full bg-slate-900 border border-slate-600 rounded-xl px-3.5 py-2.5 text-white focus:outline-none focus:border-emerald-400">
+        </div>
+
+        <!-- 對應肌群選擇（供統計資料 +1 使用） -->
+        <div>
+          <label class="block text-xs font-semibold text-slate-400 mb-1.5">對應肌群（統計時自動 +1，可複選）</label>
+          <div id="modalMuscleChips" class="flex flex-wrap gap-2"></div>
+        </div>
+
+        <div>
+          <label class="block text-xs font-semibold text-slate-400 mb-1.5">項目圖示（支援 PNG / JPG / GIF 動圖）</label>
+          <div class="flex items-center gap-4">
+            <div id="modalImagePreview" class="w-20 h-20 rounded-2xl bg-slate-900 border border-slate-600 flex items-center justify-center overflow-hidden shrink-0"></div>
+            <div class="flex flex-col gap-2 flex-1">
+              <label class="cursor-pointer px-3.5 py-2 rounded-xl bg-slate-800 hover:bg-slate-700 border border-slate-600 text-xs font-semibold text-center text-emerald-400 transition">
+                上傳圖片 / GIF
+                <input type="file" id="modalImageInput" accept="image/png, image/jpeg, image/gif, image/webp" class="hidden" onchange="handleModalImageSelect(event)">
+              </label>
+              <button type="button" onclick="resetModalImageToDefault()" class="px-3.5 py-2 rounded-xl bg-slate-900 hover:bg-slate-800 border border-slate-700 text-xs font-medium text-slate-400 transition">
+                恢復預設圖示
+              </button>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <div class="px-5 py-4 bg-slate-900/60 border-t border-slate-700/80 flex items-center justify-between gap-3 shrink-0">
+        <button type="button" id="modalDeleteBtn" onclick="deleteCurrentModalExercise()" class="hidden px-3.5 py-2.5 rounded-xl bg-red-500/15 hover:bg-red-500/25 border border-red-500/30 text-red-400 text-sm font-semibold transition">
+          刪除項目
+        </button>
+        <div class="flex items-center gap-2 ml-auto">
+          <button type="button" onclick="closeExerciseModal()" class="px-4 py-2.5 rounded-xl bg-slate-800 hover:bg-slate-700 text-slate-300 text-sm font-semibold transition">取消</button>
+          <button type="button" onclick="saveExerciseFromModal()" class="px-5 py-2.5 rounded-xl bg-accent hover:bg-accentHover text-slate-950 text-sm font-bold transition">儲存</button>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- ==================== 彈窗：管理自訂欄位 ==================== -->
+  <div id="fieldsModal" class="fixed inset-0 z-50 hidden items-center justify-center p-4 bg-black/75 backdrop-blur-sm">
+    <div class="w-full max-w-md bg-cardbg rounded-3xl border border-slate-700 shadow-2xl overflow-hidden flex flex-col max-h-[85vh]">
+      <div class="px-5 py-4 border-b border-slate-700/80 flex items-center justify-between shrink-0">
+        <div>
+          <h3 class="text-base font-bold text-white">管理組別記錄欄位</h3>
+          <p id="fieldsModalSubtitle" class="text-[11px] text-slate-400 mt-0.5">只影響目前這個項目</p>
+        </div>
+        <button onclick="closeFieldsModal()" class="p-1.5 rounded-full text-slate-400 hover:bg-slate-700 hover:text-white">
+          <svg class="w-5 h-5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+            <path stroke-linecap="round" stroke-linejoin="round" d="M6 18L18 6M6 6l12 12"/>
+          </svg>
+        </button>
+      </div>
+
+      <div class="p-5 overflow-y-auto space-y-3 flex-1">
+        <div id="fieldsEditorList" class="space-y-2.5"></div>
+
+        <button type="button" onclick="addFieldEditorRow()" class="w-full py-2.5 rounded-xl border border-dashed border-emerald-500/50 text-emerald-400 hover:bg-emerald-500/10 text-xs font-bold flex items-center justify-center gap-1.5 transition">
+          <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2.5" viewBox="0 0 24 24">
+            <path stroke-linecap="round" stroke-linejoin="round" d="M12 4v16m8-8H4"/>
+          </svg>
+          新增一個記錄欄位
+        </button>
+
+        <div class="pt-2 border-t border-slate-800/80">
+          <p class="text-[11px] text-slate-500 mb-2">快速套用範本：</p>
+          <div class="flex flex-wrap gap-2">
+            <button type="button" onclick="applyFieldTemplate('strength')" class="px-2.5 py-1.5 rounded-lg bg-slate-800 hover:bg-slate-700 border border-slate-700 text-[11px] font-semibold text-slate-300">重訓預設（重量／次數）</button>
+            <button type="button" onclick="applyFieldTemplate('running')" class="px-2.5 py-1.5 rounded-lg bg-slate-800 hover:bg-slate-700 border border-slate-700 text-[11px] font-semibold text-emerald-300">跑步有氧（5 格）</button>
+          </div>
+        </div>
+      </div>
+
+      <div class="px-5 py-4 bg-slate-900/60 border-t border-slate-700/80 flex items-center justify-end gap-2 shrink-0">
+        <button type="button" onclick="closeFieldsModal()" class="px-4 py-2.5 rounded-xl bg-slate-800 hover:bg-slate-700 text-slate-300 text-sm font-semibold transition">取消</button>
+        <button type="button" onclick="saveFieldsFromModal()" class="px-5 py-2.5 rounded-xl bg-accent hover:bg-accentHover text-slate-950 text-sm font-bold transition">儲存欄位</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- ==================== 彈窗：雙軌備份與資料管理 (CSV / JSON) ==================== -->
+  <div id="backupModal" class="fixed inset-0 z-50 hidden items-center justify-center p-4 bg-black/75 backdrop-blur-sm">
+    <div class="w-full max-w-md bg-cardbg rounded-3xl border border-slate-700 shadow-2xl overflow-hidden">
+      <div class="px-5 py-4 border-b border-slate-700/80 flex items-center justify-between">
+        <div>
+          <h3 class="text-base font-bold text-white">備份與資料管理</h3>
+          <p class="text-[11px] text-slate-400 mt-0.5">選擇 Excel 表格編輯，或完整系統備份</p>
+        </div>
+        <button onclick="closeBackupModal()" class="p-1.5 rounded-full text-slate-400 hover:bg-slate-700 hover:text-white">
+          <svg class="w-5 h-5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+            <path stroke-linecap="round" stroke-linejoin="round" d="M6 18L18 6M6 6l12 12"/>
+          </svg>
+        </button>
+      </div>
+
+      <div class="p-5 space-y-4">
+        <div class="p-4 rounded-2xl bg-slate-900/70 border border-slate-700/80 space-y-3">
+          <div>
+            <h4 class="text-sm font-bold text-emerald-400">1. 訓練紀錄（CSV 表格）</h4>
+            <p class="text-xs text-slate-400 mt-1 leading-relaxed">
+              純文字表格（含 UTF-8 BOM，Excel 開啟不亂碼）。自訂欄位會自動整合至備註欄方便檢視。
+            </p>
+          </div>
+          <div class="grid grid-cols-2 gap-2.5">
+            <button onclick="exportCSV()" class="py-2.5 px-3 rounded-xl bg-emerald-500/15 hover:bg-emerald-500/25 border border-emerald-500/30 text-emerald-300 text-xs font-bold flex items-center justify-center gap-1.5 transition">
+              匯出 CSV
+            </button>
+            <button onclick="document.getElementById('importCsvInput').click()" class="py-2.5 px-3 rounded-xl bg-slate-800 hover:bg-slate-700 border border-slate-600 text-slate-100 text-xs font-bold flex items-center justify-center gap-1.5 transition">
+              匯入 CSV
+            </button>
+          </div>
+        </div>
+
+        <div class="p-4 rounded-2xl bg-slate-900/70 border border-slate-700/80 space-y-3">
+          <div>
+            <h4 class="text-sm font-bold text-blue-400">2. 完整備份（JSON 格式）</h4>
+            <p class="text-xs text-slate-400 mt-1 leading-relaxed">
+              包含項目順序、對應肌群、自訂欄位設定、動作說明、自訂 PNG/GIF 圖片與全部訓練紀錄（匯入會覆蓋現有資料）。
+            </p>
+          </div>
+          <div class="grid grid-cols-2 gap-2.5">
+            <button onclick="exportBackup()" class="py-2.5 px-3 rounded-xl bg-blue-500/15 hover:bg-blue-500/25 border border-blue-500/30 text-blue-300 text-xs font-bold flex items-center justify-center gap-1.5 transition">
+              匯出 JSON
+            </button>
+            <button onclick="document.getElementById('importFileInput').click()" class="py-2.5 px-3 rounded-xl bg-slate-800 hover:bg-slate-700 border border-slate-600 text-slate-100 text-xs font-bold flex items-center justify-center gap-1.5 transition">
+              匯入 JSON
+            </button>
+          </div>
+        </div>
+      </div>
+
+      <div class="px-5 py-3.5 bg-slate-900/60 border-t border-slate-700/80 flex justify-end">
+        <button type="button" onclick="closeBackupModal()" class="px-5 py-2 rounded-xl bg-slate-800 hover:bg-slate-700 text-slate-200 text-sm font-semibold transition">關閉</button>
+      </div>
+    </div>
+  </div>
+
+  <script>
+    const DB_NAME = 'GymLogDB';
+    const DB_VERSION = 1;
+
+    const ALL_MUSCLES = ['胸肌', '背部', '肩膀', '二頭肌', '三頭肌', '核心', '腿部', '有氧心肺'];
+
+    const DEFAULT_MUSCLE_MAP = {
+      ex_1: ['三頭肌'],
+      ex_2: ['肩膀'],
+      ex_3: ['胸肌', '肩膀'],
+      ex_4: ['核心'],
+      ex_5: ['腿部'],
+      ex_6: ['背部'],
+      ex_7: ['腿部'],
+      ex_8: ['胸肌', '三頭肌'],
+      ex_9: ['二頭肌'],
+      ex_10: ['核心'],
+      ex_11: ['背部', '二頭肌'],
+      ex_12: ['腿部'],
+      ex_13: ['有氧心肺', '腿部']
+    };
+
+    const MUSCLE_COLORS = {
+      '胸肌': 'bg-rose-500',
+      '背部': 'bg-blue-500',
+      '肩膀': 'bg-amber-400',
+      '二頭肌': 'bg-purple-500',
+      '三頭肌': 'bg-indigo-400',
+      '核心': 'bg-orange-500',
+      '腿部': 'bg-emerald-500',
+      '有氧心肺': 'bg-cyan-400'
+    };
+
+    const DEFAULT_RUNNING_FIELDS = [
+      { key: 'speed', label: '速度', unit: 'km/h', placeholder: '例如 4.6', inputmode: 'decimal' },
+      { key: 'duration', label: '時間', unit: '分', placeholder: '例如 20', inputmode: 'decimal' },
+      { key: 'distance', label: '距離', unit: '公里', placeholder: '例如 1.5', inputmode: 'decimal' },
+      { key: 'incline', label: '斜坡角度', unit: '度', placeholder: '例如 15', inputmode: 'decimal' },
+      { key: 'heartRate', label: '心率', unit: 'bpm', placeholder: '例如 157', inputmode: 'numeric' }
+    ];
+
+    const DEFAULT_EXERCISES = [
+      { id: 'ex_1', name: 'Triceps press', emoji: '💪', customImage: null, description: '', order: 1, muscles: ['三頭肌'] },
+      { id: 'ex_2', name: 'shoulder press', emoji: '🏋️', customImage: null, description: '', order: 2, muscles: ['肩膀'] },
+      { id: 'ex_3', name: 'PEC Fly.Real Delt', emoji: '🦋', customImage: null, description: '', order: 3, muscles: ['胸肌', '肩膀'] },
+      { id: 'ex_4', name: 'Abdominal Crunch', emoji: '🔥', customImage: null, description: '', order: 4, muscles: ['核心'] },
+      { id: 'ex_5', name: 'Leg Press', emoji: '🦵', customImage: null, description: '', order: 5, muscles: ['腿部'] },
+      { id: 'ex_6', name: 'Seated Row', emoji: '🚣', customImage: null, description: '', order: 6, muscles: ['背部'] },
+      { id: 'ex_7', name: 'Hip Adductor', emoji: '🦿', customImage: null, description: '', order: 7, muscles: ['腿部'] },
+      { id: 'ex_8', name: 'Bench Press Standards', emoji: '🛡️', customImage: null, description: '', order: 8, muscles: ['胸肌', '三頭肌'] },
+      { id: 'ex_9', name: 'Biceps Curl', emoji: '🦾', customImage: null, description: '', order: 9, muscles: ['二頭肌'] },
+      { id: 'ex_10', name: 'Rotary Torso', emoji: '🔄', customImage: null, description: '', order: 10, muscles: ['核心'] },
+      { id: 'ex_11', name: 'Assisted Pull-Up Machine', emoji: '🧗', customImage: null, description: '', order: 11, muscles: ['背部', '二頭肌'] },
+      { id: 'ex_12', name: 'Prone Leg Curl', emoji: '⚡', customImage: null, description: '', order: 12, muscles: ['腿部'] },
+      { id: 'ex_13', name: 'Treadmill Running', emoji: '🏃', customImage: null, description: '', order: 13, muscles: ['有氧心肺', '腿部'], customFields: DEFAULT_RUNNING_FIELDS }
+    ];
+
+    let db = null;
+    let exercises = [];
+    let logs = [];
+    let currentExerciseId = null;
+    let currentDate = getTodayString();
+    let editingExerciseId = null;
+    let modalTempImage = null;
+    let modalImageChanged = false;
+    let modalTempMuscles = [];
+    let toastTimer = null;
+    let sortableInstance = null;
+    let tempCustomFields = [];
+
+    // 統計狀態
+    let statsPeriod = 'week'; // 'week' | 'month' | 'quarter' | 'all'
+    let statsOffset = 0; // 0 = 當期, -1 = 上一期
+    let statsCountMode = 'sets'; // 'sets' | 'days'
+
+    function getTodayString() {
+      const now = new Date();
+      const y = now.getFullYear();
+      const m = String(now.getMonth() + 1).padStart(2, '0');
+      const d = String(now.getDate()).padStart(2, '0');
+      return `${y}-${m}-${d}`;
+    }
+
+    function formatDateYMD(dateObj) {
+      const y = dateObj.getFullYear();
+      const m = String(dateObj.getMonth() + 1).padStart(2, '0');
+      const d = String(dateObj.getDate()).padStart(2, '0');
+      return `${y}-${m}-${d}`;
+    }
+
+    function showToast(msg, isError = false) {
+      const el = document.getElementById('toast');
+      el.textContent = msg;
+      el.className = `fixed bottom-8 left-1/2 -translate-x-1/2 z-50 px-5 py-3 rounded-full font-semibold text-sm shadow-2xl whitespace-nowrap toast-enter ${
+        isError ? 'bg-red-500 text-white shadow-red-500/30' : 'bg-emerald-500 text-slate-950 shadow-emerald-500/25'
+      }`;
+      clearTimeout(toastTimer);
+      toastTimer = setTimeout(() => {
+        el.classList.add('hidden');
+      }, 2200);
+    }
+
+    function escapeHtml(str) {
+      if (!str) return '';
+      return String(str).replace(/[&<>"']/g, m => ({
+        '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;'
+      }[m]));
+    }
+
+    function generateId(prefix = 'id') {
+      return `${prefix}_${Date.now()}_${Math.random().toString(36).slice(2, 7)}`;
+    }
+
+    function fileToDataURL(file) {
+      return new Promise((resolve, reject) => {
+        const reader = new FileReader();
+        reader.onload = () => resolve(reader.result);
+        reader.onerror = () => reject(reader.error);
+        reader.readAsDataURL(file);
+      });
+    }
+
+    function openDB() {
+      return new Promise((resolve, reject) => {
+        const req = indexedDB.open(DB_NAME, DB_VERSION);
+        req.onupgradeneeded = (e) => {
+          const database = e.target.result;
+          if (!database.objectStoreNames.contains('exercises')) {
+            database.createObjectStore('exercises', { keyPath: 'id' });
+          }
+          if (!database.objectStoreNames.contains('logs')) {
+            const logStore = database.createObjectStore('logs', { keyPath: 'id' });
+            logStore.createIndex('exerciseId', 'exerciseId', { unique: false });
+            logStore.createIndex('date', 'date', { unique: false });
+          }
+        };
+        req.onsuccess = (e) => resolve(e.target.result);
+        req.onerror = (e) => reject(e.target.error);
+      });
+    }
+
+    function dbGetAll(storeName) {
+      return new Promise((resolve, reject) => {
+        const tx = db.transaction(storeName, 'readonly');
+        const req = tx.objectStore(storeName).getAll();
+        req.onsuccess = () => resolve(req.result || []);
+        req.onerror = () => reject(req.error);
+      });
+    }
+
+    function dbPut(storeName, data) {
+      return new Promise((resolve, reject) => {
+        const tx = db.transaction(storeName, 'readwrite');
+        const req = tx.objectStore(storeName).put(data);
+        req.onsuccess = () => resolve(data);
+        req.onerror = () => reject(req.error);
+      });
+    }
+
+    function dbDelete(storeName, key) {
+      return new Promise((resolve, reject) => {
+        const tx = db.transaction(storeName, 'readwrite');
+        const req = tx.objectStore(storeName).delete(key);
+        req.onsuccess = () => resolve();
+        req.onerror = () => reject(req.error);
+      });
+    }
+
+    function dbClear(storeName) {
+      return new Promise((resolve, reject) => {
+        const tx = db.transaction(storeName, 'readwrite');
+        const req = tx.objectStore(storeName).clear();
+        req.onsuccess = () => resolve();
+        req.onerror = () => reject(req.error);
+      });
+    }
+
+    function hasCustomFields(ex) {
+      return ex && Array.isArray(ex.customFields) && ex.customFields.length > 0;
+    }
+
+    function getExerciseMuscles(ex) {
+      if (!ex) return [];
+      if (Array.isArray(ex.muscles) && ex.muscles.length > 0) return ex.muscles;
+      if (DEFAULT_MUSCLE_MAP[ex.id]) return DEFAULT_MUSCLE_MAP[ex.id];
+      return [];
+    }
+
+    async function initApp() {
+      try {
+        db = await openDB();
+        exercises = await dbGetAll('exercises');
+        logs = await dbGetAll('logs');
+
+        if (exercises.length === 0) {
+          for (const ex of DEFAULT_EXERCISES) {
+            await dbPut('exercises', ex);
+          }
+          exercises = DEFAULT_EXERCISES.map(ex => ({
+            ...ex,
+            muscles: ex.muscles ? [...ex.muscles] : [],
+            customFields: ex.customFields ? ex.customFields.map(f => ({ ...f })) : undefined
+          }));
+        } else {
+          for (const ex of exercises) {
+            let changed = false;
+            if (
+              (ex.id === 'ex_13' || (ex.name && ex.name.toLowerCase().includes('treadmill'))) &&
+              !Array.isArray(ex.customFields)
+            ) {
+              ex.customFields = DEFAULT_RUNNING_FIELDS.map(f => ({ ...f }));
+              changed = true;
+            }
+            if (!Array.isArray(ex.muscles) && DEFAULT_MUSCLE_MAP[ex.id]) {
+              ex.muscles = [...DEFAULT_MUSCLE_MAP[ex.id]];
+              changed = true;
+            }
+            if (changed) {
+              await dbPut('exercises', ex);
+            }
+          }
+        }
+
+        exercises.sort((a, b) => (a.order || 999) - (b.order || 999));
+        renderHomeGrid();
+      } catch (err) {
+        console.error('資料庫初始化失敗', err);
+        showToast('資料庫開啟失敗', true);
+      }
+    }
+
+    function formatSetInlineSummary(ex, s) {
+      if (hasCustomFields(ex)) {
+        const cf = s.customValues || {};
+        const parts = [];
+        for (const f of ex.customFields) {
+          const v = cf[f.key];
+          if (v !== undefined && v !== '') {
+            parts.push(`${f.label} ${v}${f.unit ? ' ' + f.unit : ''}`);
+          }
+        }
+        if (parts.length === 0) {
+          if (s.weight) parts.push(`${s.weight}`);
+          if (s.reps) parts.push(`${s.reps}`);
+        }
+        if (s.note) parts.push(`(${s.note})`);
+        return parts.join(' • ') || '未填寫數值';
+      } else {
+        const parts = [];
+        if (s.weight) parts.push(`${s.weight} lbs`);
+        if (s.reps) parts.push(`× ${s.reps} 下`);
+        if (s.note) parts.push(`(${s.note})`);
+        return parts.join(' ') || '- lbs';
+      }
+    }
+
+    function getLatestSummaryForExercise(exerciseId) {
+      const ex = exercises.find(e => e.id === exerciseId);
+      const exLogs = logs.filter(l => l.exerciseId === exerciseId);
+      if (exLogs.length === 0) return '尚無紀錄';
+
+      exLogs.sort((a, b) => {
+        if (b.date !== a.date) return b.date.localeCompare(a.date);
+        return (b.createdAt || 0) - (a.createdAt || 0);
+      });
+
+      const latest = exLogs[0];
+      const shortDate = latest.date.slice(5).replace('-', '/');
+
+      if (hasCustomFields(ex)) {
+        const firstField = ex.customFields[0];
+        const firstVal = latest.customValues ? latest.customValues[firstField.key] : '';
+        if (firstVal) {
+          return `${shortDate} • ${firstField.label} ${firstVal}${firstField.unit ? ' ' + firstField.unit : ''}`;
+        }
+        if (latest.weight) {
+          return `${shortDate} • ${latest.weight}`;
+        }
+        return shortDate;
+      }
+
+      const weightText = latest.weight !== '' && latest.weight !== undefined ? `${latest.weight} lbs` : '';
+      return `${shortDate}${weightText ? ' • ' + weightText : ''}`;
+    }
+
+    function renderHomeGrid() {
+      const grid = document.getElementById('exerciseGrid');
+      document.getElementById('exerciseCount').textContent = exercises.length;
+
+      grid.innerHTML = exercises.map(ex => {
+        const summary = getLatestSummaryForExercise(ex.id);
+        const mediaHtml = ex.customImage
+          ? `<img src="${ex.customImage}" alt="${escapeHtml(ex.name)}" class="w-full h-full object-cover pointer-events-none">`
+          : `<span class="text-5xl select-none pointer-events-none">${ex.emoji || '🏋️'}</span>`;
+
+        return `
+          <div data-id="${ex.id}" onclick="openDetailView('${ex.id}')" class="tap-card relative bg-cardbg rounded-2xl border border-slate-700/80 overflow-hidden shadow-md flex flex-col cursor-pointer hover:border-emerald-500/50 transition">
+            <div onclick="event.stopPropagation()" title="拖曳調整順序" class="drag-handle absolute top-2 left-2 z-10 w-8 h-8 rounded-full bg-slate-900/75 backdrop-blur border border-slate-600/80 flex items-center justify-center text-slate-300 hover:text-emerald-400 cursor-grab active:cursor-grabbing select-none">
+              <span class="text-sm font-bold leading-none tracking-tighter">⋮⋮</span>
+            </div>
+
+            <button onclick="event.stopPropagation(); openExerciseModal('${ex.id}')" title="編輯項目" class="absolute top-2 right-2 z-10 w-8 h-8 rounded-full bg-slate-900/75 backdrop-blur border border-slate-600/80 flex items-center justify-center text-slate-300 hover:text-emerald-400 active:scale-90 transition">
+              <svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+                <path stroke-linecap="round" stroke-linejoin="round" d="M15.232 5.232l3.536 3.536m-2.036-5.036a2.5 2.5 0 113.536 3.536L6.5 21.036H3v-3.572L16.732 3.732z"/>
+              </svg>
+            </button>
+
+            <div class="w-full aspect-square bg-slate-900/70 flex items-center justify-center overflow-hidden">
+              ${mediaHtml}
+            </div>
+
+            <div class="p-3 flex-1 flex flex-col justify-between gap-1">
+              <h3 class="text-sm font-bold text-white leading-snug line-clamp-2">${escapeHtml(ex.name)}</h3>
+              <p class="text-[11px] font-medium text-emerald-400/90 truncate">${escapeHtml(summary)}</p>
+            </div>
+          </div>
+        `;
+      }).join('');
+
+      initSortable();
+    }
+
+    function initSortable() {
+      const grid = document.getElementById('exerciseGrid');
+      if (!grid || typeof Sortable === 'undefined') return;
+      if (sortableInstance) {
+        sortableInstance.destroy();
+      }
+      sortableInstance = new Sortable(grid, {
+        handle: '.drag-handle',
+        animation: 180,
+        ghostClass: 'sortable-ghost',
+        chosenClass: 'sortable-chosen',
+        onEnd: async () => {
+          const orderedIds = Array.from(grid.children).map(el => el.getAttribute('data-id'));
+          const map = new Map(exercises.map(ex => [ex.id, ex]));
+          const newList = [];
+          for (let i = 0; i < orderedIds.length; i++) {
+            const ex = map.get(orderedIds[i]);
+            if (ex) {
+              ex.order = i + 1;
+              await dbPut('exercises', ex);
+              newList.push(ex);
+            }
+          }
+          exercises = newList;
+          showToast('順序已儲存');
+        }
+      });
+    }
+
+    // ==================== 視圖切換 ====================
+    function goHome() {
+      currentExerciseId = null;
+      document.getElementById('detailView').classList.add('hidden');
+      document.getElementById('statsView').classList.add('hidden');
+      document.getElementById('homeView').classList.remove('hidden');
+      renderHomeGrid();
+      window.scrollTo({ top: 0, behavior: 'instant' });
+    }
+
+    function openDetailView(exerciseId) {
+      currentExerciseId = exerciseId;
+      currentDate = getTodayString();
+      document.getElementById('workoutDateInput').value = currentDate;
+
+      document.getElementById('homeView').classList.add('hidden');
+      document.getElementById('statsView').classList.add('hidden');
+      document.getElementById('detailView').classList.remove('hidden');
+
+      document.getElementById('historyList').classList.add('hidden');
+      document.getElementById('historyChevron').classList.remove('rotate-180');
+
+      renderDetailView();
+      window.scrollTo({ top: 0, behavior: 'instant' });
+    }
+
+    function openStatsView() {
+      document.getElementById('homeView').classList.add('hidden');
+      document.getElementById('detailView').classList.add('hidden');
+      document.getElementById('statsView').classList.remove('hidden');
+      renderStatsView();
+      window.scrollTo({ top: 0, behavior: 'instant' });
+    }
+
+    // ==================== 統計資料計算與渲染 ====================
+    function getStatsDateRange(period, offset) {
+      const now = new Date();
+      if (period === 'all') {
+        return { start: '0000-01-01', end: '9999-12-31', label: '全部歷史紀錄' };
+      }
+
+      if (period === 'week') {
+        const day = now.getDay();
+        const diffToMon = (day === 0 ? -6 : 1 - day);
+        const startObj = new Date(now.getFullYear(), now.getMonth(), now.getDate() + diffToMon + offset * 7);
+        const endObj = new Date(startObj.getFullYear(), startObj.getMonth(), startObj.getDate() + 6);
+        const start = formatDateYMD(startObj);
+        const end = formatDateYMD(endObj);
+        const label = `${start.slice(5).replace('-', '/')} ～ ${end.slice(5).replace('-', '/')}${offset === 0 ? '（本週）' : ''}`;
+        return { start, end, label };
+      }
+
+      if (period === 'month') {
+        const target = new Date(now.getFullYear(), now.getMonth() + offset, 1);
+        const y = target.getFullYear();
+        const m = target.getMonth();
+        const startObj = new Date(y, m, 1);
+        const endObj = new Date(y, m + 1, 0);
+        const label = `${y} 年 ${m + 1} 月${offset === 0 ? '（本月）' : ''}`;
+        return { start: formatDateYMD(startObj), end: formatDateYMD(endObj), label };
+      }
+
+      // quarter
+      const curQ = Math.floor(now.getMonth() / 3);
+      const totalQ = now.getFullYear() * 4 + curQ + offset;
+      const y = Math.floor(totalQ / 4);
+      const q = totalQ % 4;
+      const startObj = new Date(y, q * 3, 1);
+      const endObj = new Date(y, q * 3 + 3, 0);
+      const label = `${y} 年 Q${q + 1}${offset === 0 ? '（本季）' : ''}`;
+      return { start: formatDateYMD(startObj), end: formatDateYMD(endObj), label };
+    }
+
+    function setStatsPeriod(period) {
+      statsPeriod = period;
+      statsOffset = 0;
+      renderStatsView();
+    }
+
+    function shiftStatsOffset(delta) {
+      if (statsPeriod === 'all') return;
+      statsOffset += delta;
+      renderStatsView();
+    }
+
+    function setStatsCountMode(mode) {
+      statsCountMode = mode;
+      renderStatsView();
+    }
+
+    function renderStatsView() {
+      // 更新頁籤高亮
+      document.querySelectorAll('.stats-period-btn').forEach(btn => {
+        const p = btn.getAttribute('data-period');
+        if (p === statsPeriod) {
+          btn.className = 'stats-period-btn py-2 rounded-xl text-xs font-bold bg-accent text-slate-950 shadow-sm transition';
+        } else {
+          btn.className = 'stats-period-btn py-2 rounded-xl text-xs font-bold text-slate-400 hover:text-white transition';
+        }
+      });
+
+      const modeSetsBtn = document.getElementById('modeSetsBtn');
+      const modeDaysBtn = document.getElementById('modeDaysBtn');
+      if (statsCountMode === 'sets') {
+        modeSetsBtn.className = 'px-2.5 py-1 rounded-lg bg-emerald-500/20 text-emerald-300 transition';
+        modeDaysBtn.className = 'px-2.5 py-1 rounded-lg text-slate-400 hover:text-white transition';
+      } else {
+        modeDaysBtn.className = 'px-2.5 py-1 rounded-lg bg-emerald-500/20 text-emerald-300 transition';
+        modeSetsBtn.className = 'px-2.5 py-1 rounded-lg text-slate-400 hover:text-white transition';
+      }
+
+      const prevBtn = document.getElementById('statsPrevBtn');
+      const nextBtn = document.getElementById('statsNextBtn');
+      const isAll = statsPeriod === 'all';
+      prevBtn.disabled = isAll;
+      nextBtn.disabled = isAll;
+      prevBtn.classList.toggle('opacity-40', isAll);
+      nextBtn.classList.toggle('opacity-40', isAll);
+
+      const { start, end, label } = getStatsDateRange(statsPeriod, statsOffset);
+      document.getElementById('statsRangeLabel').textContent = label;
+
+      const filtered = logs.filter(l => l.date >= start && l.date <= end);
+      const uniqueDays = new Set(filtered.map(l => l.date));
+      const uniqueEx = new Set(filtered.map(l => l.exerciseId));
+
+      document.getElementById('kpiDays').textContent = uniqueDays.size;
+      document.getElementById('kpiSets').textContent = filtered.length;
+      document.getElementById('kpiExercises').textContent = uniqueEx.size;
+
+      // 肌群統計
+      const exMap = new Map(exercises.map(e => [e.id, e]));
+      const muscleSets = {};
+      const muscleDays = {}; // muscle -> Set(date__exId)
+
+      for (const l of filtered) {
+        const ex = exMap.get(l.exerciseId);
+        const muscles = getExerciseMuscles(ex);
+        for (const m of muscles) {
+          muscleSets[m] = (muscleSets[m] || 0) + 1;
+          if (!muscleDays[m]) muscleDays[m] = new Set();
+          muscleDays[m].add(`${l.date}__${l.exerciseId}`);
+        }
+      }
+
+      const muscleContainer = document.getElementById('muscleStatsList');
+      const muscleRows = ALL_MUSCLES.map(m => {
+        const val = statsCountMode === 'sets' ? (muscleSets[m] || 0) : (muscleDays[m] ? muscleDays[m].size : 0);
+        return { muscle: m, value: val };
+      }).sort((a, b) => b.value - a.value);
+
+      const maxMuscleVal = Math.max(...muscleRows.map(r => r.value), 1);
+
+      if (filtered.length === 0) {
+        muscleContainer.innerHTML = `<p class="text-center text-xs text-slate-500 py-5">這段期間還沒有訓練紀錄</p>`;
+      } else {
+        muscleContainer.innerHTML = muscleRows.map(r => {
+          const pct = Math.round((r.value / maxMuscleVal) * 100);
+          const color = MUSCLE_COLORS[r.muscle] || 'bg-emerald-500';
+          const unit = statsCountMode === 'sets' ? '組' : '次';
+          return `
+            <div class="space-y-1">
+              <div class="flex items-center justify-between text-xs">
+                <span class="font-semibold text-slate-200">${escapeHtml(r.muscle)}</span>
+                <span class="font-bold ${r.value > 0 ? 'text-emerald-400' : 'text-slate-600'}">+${r.value} ${unit}</span>
+              </div>
+              <div class="w-full h-2.5 bg-slate-900 rounded-full overflow-hidden border border-slate-800">
+                <div class="h-full ${color} rounded-full transition-all duration-300" style="width: ${r.value > 0 ? Math.max(pct, 4) : 0}%"></div>
+              </div>
+            </div>
+          `;
+        }).join('');
+      }
+
+      // 各項目統計
+      const exStatsMap = new Map();
+      for (const l of filtered) {
+        if (!exStatsMap.has(l.exerciseId)) {
+          exStatsMap.set(l.exerciseId, { sets: 0, days: new Set(), lastDate: l.date });
+        }
+        const entry = exStatsMap.get(l.exerciseId);
+        entry.sets += 1;
+        entry.days.add(l.date);
+        if (l.date > entry.lastDate) entry.lastDate = l.date;
+      }
+
+      const exRows = Array.from(exStatsMap.entries())
+        .map(([id, st]) => ({
+          ex: exMap.get(id),
+          id,
+          sets: st.sets,
+          days: st.days.size,
+          lastDate: st.lastDate
+        }))
+        .filter(r => r.ex)
+        .sort((a, b) => (b.sets - a.sets) || (b.days - a.days));
+
+      const exContainer = document.getElementById('exerciseStatsList');
+      if (exRows.length === 0) {
+        exContainer.innerHTML = `<p class="text-center text-xs text-slate-500 py-5">這段期間尚無各項目紀錄</p>`;
+      } else {
+        exContainer.innerHTML = exRows.map(r => {
+          const muscles = getExerciseMuscles(r.ex);
+          const tagsHtml = muscles.map(m =>
+            `<span class="px-1.5 py-0.5 rounded bg-slate-800 text-[10px] text-slate-300 border border-slate-700">${escapeHtml(m)}</span>`
+          ).join('');
+          return `
+            <div onclick="openDetailView('${r.id}')" class="flex items-center justify-between gap-3 p-3 rounded-xl bg-slate-900/75 hover:bg-slate-800 border border-slate-700/70 cursor-pointer transition">
+              <div class="min-w-0 flex-1 space-y-1">
+                <div class="flex items-center gap-2">
+                  <span class="text-sm font-bold text-white truncate">${escapeHtml(r.ex.name)}</span>
+                </div>
+                <div class="flex flex-wrap items-center gap-1">
+                  ${tagsHtml || '<span class="text-[10px] text-slate-500">未設定肌群</span>'}
+                  <span class="text-[10px] text-slate-500 ml-1">最近 ${r.lastDate.slice(5).replace('-', '/')}</span>
+                </div>
+              </div>
+              <div class="text-right shrink-0">
+                <p class="text-sm font-extrabold text-emerald-400">${r.sets} 組</p>
+                <p class="text-[10px] text-slate-400">${r.days} 天</p>
+              </div>
+            </div>
+          `;
+        }).join('');
+      }
+    }
+
+    // ==================== 項目內頁渲染 ====================
+    function renderDetailView() {
+      const ex = exercises.find(e => e.id === currentExerciseId);
+      if (!ex) return goHome();
+
+      document.getElementById('detailTitle').textContent = ex.name;
+
+      const imgContainer = document.getElementById('detailImageContainer');
+      if (ex.customImage) {
+        imgContainer.innerHTML = `<img src="${ex.customImage}" alt="${escapeHtml(ex.name)}" class="max-w-full max-h-full rounded-xl object-contain">`;
+      } else {
+        imgContainer.innerHTML = `<span class="text-7xl select-none">${ex.emoji || '🏋️'}</span>`;
+      }
+
+      // 顯示對應肌群標籤
+      const muscles = getExerciseMuscles(ex);
+      const muscleTagsEl = document.getElementById('detailMuscleTags');
+      if (muscles.length > 0) {
+        muscleTagsEl.innerHTML = muscles.map(m =>
+          `<span class="px-2.5 py-1 rounded-full bg-slate-800 border border-slate-700 text-[11px] font-semibold text-slate-200 flex items-center gap-1.5">
+            <span class="w-2 h-2 rounded-full ${MUSCLE_COLORS[m] || 'bg-emerald-500'}"></span>${escapeHtml(m)}
+          </span>`
+        ).join('') + `<span class="text-[10px] text-slate-500 ml-1">（點擊編輯）</span>`;
+      } else {
+        muscleTagsEl.innerHTML = `<span class="px-2.5 py-1 rounded-full bg-slate-800/70 border border-dashed border-slate-600 text-[11px] text-slate-400">＋ 點此設定統計肌群</span>`;
+      }
+
+      document.getElementById('exerciseDescInput').value = ex.description || '';
+      document.getElementById('descSaveStatus').textContent = '離開輸入框自動儲存';
+
+      const addBtnText = document.getElementById('addSetBtnText');
+      if (hasCustomFields(ex)) {
+        addBtnText.textContent = `新增一組（複製「${ex.customFields[0].label}」）`;
+      } else {
+        addBtnText.textContent = '新增一組（只複製磅數）';
+      }
+
+      renderLastWorkoutBanner();
+      renderSetsList();
+      renderHistoryList();
+    }
+
+    async function saveExerciseDescription() {
+      const ex = exercises.find(e => e.id === currentExerciseId);
+      if (!ex) return;
+      ex.description = document.getElementById('exerciseDescInput').value;
+      await dbPut('exercises', ex);
+      document.getElementById('descSaveStatus').textContent = '✓ 已儲存';
+      showToast('說明已儲存');
+    }
+
+    function setTodayDate() {
+      currentDate = getTodayString();
+      document.getElementById('workoutDateInput').value = currentDate;
+      renderDetailView();
+    }
+
+    function onDateChange() {
+      const val = document.getElementById('workoutDateInput').value;
+      if (val) {
+        currentDate = val;
+        renderDetailView();
+      }
+    }
+
+    function renderLastWorkoutBanner() {
+      const ex = exercises.find(e => e.id === currentExerciseId);
+      const banner = document.getElementById('lastWorkoutBanner');
+      const titleEl = document.getElementById('lastWorkoutTitle');
+      const summaryEl = document.getElementById('lastWorkoutSummary');
+
+      const previousLogs = logs.filter(l => l.exerciseId === currentExerciseId && l.date < currentDate);
+      if (previousLogs.length === 0) {
+        banner.classList.add('hidden');
+        return;
+      }
+
+      const dates = [...new Set(previousLogs.map(l => l.date))].sort((a, b) => b.localeCompare(a));
+      const lastDate = dates[0];
+      const lastDaySets = previousLogs
+        .filter(l => l.date === lastDate)
+        .sort((a, b) => (a.createdAt || 0) - (b.createdAt || 0));
+
+      titleEl.textContent = `上次訓練參考（${lastDate}）`;
+      summaryEl.innerHTML = lastDaySets.map((s, idx) => {
+        const text = formatSetInlineSummary(ex, s);
+        return `<div class="flex items-start gap-2 text-xs">
+          <span class="px-1.5 py-0.5 rounded bg-blue-500/20 text-blue-300 font-bold shrink-0">#${idx + 1}</span>
+          <span class="font-medium text-slate-100 leading-relaxed">${escapeHtml(text)}</span>
+        </div>`;
+      }).join('');
+
+      banner.classList.remove('hidden');
+    }
+
+    function renderSetsList() {
+      const ex = exercises.find(e => e.id === currentExerciseId);
+      const container = document.getElementById('setsContainer');
+      const daySets = logs
+        .filter(l => l.exerciseId === currentExerciseId && l.date === currentDate)
+        .sort((a, b) => {
+          const diff = (a.createdAt || 0) - (b.createdAt || 0);
+          return diff !== 0 ? diff : a.id.localeCompare(b.id);
+        });
+
+      document.getElementById('setsCountBadge').textContent = `${daySets.length} 組`;
+
+      if (daySets.length === 0) {
+        container.innerHTML = `
+          <div class="bg-cardbg/60 border border-dashed border-slate-700 rounded-2xl py-8 px-4 text-center">
+            <p class="text-slate-400 text-sm mb-1">這天還沒有紀錄</p>
+            <p class="text-slate-500 text-xs">點擊下方按鈕開始新增紀錄</p>
+          </div>
+        `;
+        return;
+      }
+
+      if (hasCustomFields(ex)) {
+        container.innerHTML = daySets.map((s, index) => {
+          const cf = s.customValues || {};
+          const fieldsHtml = ex.customFields.map(f => {
+            const labelText = f.unit ? `${f.label} (${f.unit})` : f.label;
+            const val = cf[f.key] !== undefined ? cf[f.key] : '';
+            const imode = f.inputmode || 'text';
+            const ph = f.placeholder || `輸入${f.label}`;
+            return `
+              <div>
+                <label class="block text-[11px] font-semibold text-slate-400 mb-1 truncate">${escapeHtml(labelText)}</label>
+                <input type="text" inputmode="${escapeHtml(imode)}" value="${escapeHtml(val)}"
+                  onchange="updateCustomSetField('${s.id}', '${escapeHtml(f.key)}', this.value)"
+                  placeholder="${escapeHtml(ph)}"
+                  class="w-full bg-slate-900 border border-slate-600 rounded-xl px-3 py-2.5 text-white font-semibold focus:outline-none focus:border-emerald-400">
+              </div>
+            `;
+          }).join('');
+
+          const hasLegacy = (!s.customValues || Object.keys(s.customValues).length === 0) && (s.weight || s.reps);
+          const legacyHint = hasLegacy
+            ? `<div class="text-[11px] text-amber-300/90 bg-amber-500/10 border border-amber-500/25 rounded-lg px-2.5 py-1.5">
+                舊欄位資料：${escapeHtml([s.weight, s.reps].filter(Boolean).join(' / '))}（可手動填入上方新欄位）
+              </div>`
+            : '';
+
+          return `
+            <div class="bg-cardbg rounded-2xl p-4 border border-slate-700/80 shadow-sm space-y-3">
+              <div class="flex items-center justify-between">
+                <span class="px-2.5 py-1 rounded-lg bg-emerald-500/15 text-emerald-400 font-bold text-xs border border-emerald-500/25">
+                  第 ${index + 1} 組
+                </span>
+                <button onclick="deleteSet('${s.id}')" class="px-2.5 py-1 rounded-lg text-xs font-medium text-red-400 hover:bg-red-500/15 active:bg-red-500/25 transition">
+                  刪除
+                </button>
+              </div>
+              ${legacyHint}
+              <div class="grid grid-cols-2 gap-3">
+                ${fieldsHtml}
+              </div>
+              <div>
+                <label class="block text-[11px] font-semibold text-slate-400 mb-1">備註</label>
+                <input type="text" value="${escapeHtml(s.note)}"
+                  onchange="updateSetField('${s.id}', 'note', this.value)"
+                  placeholder="其他補充說明..."
+                  class="w-full bg-slate-900 border border-slate-600 rounded-xl px-3 py-2.5 text-slate-200 focus:outline-none focus:border-emerald-400">
+              </div>
+            </div>
+          `;
+        }).join('');
+        return;
+      }
+
+      container.innerHTML = daySets.map((s, index) => `
+        <div class="bg-cardbg rounded-2xl p-4 border border-slate-700/80 shadow-sm space-y-3">
+          <div class="flex items-center justify-between">
+            <span class="px-2.5 py-1 rounded-lg bg-emerald-500/15 text-emerald-400 font-bold text-xs border border-emerald-500/25">
+              第 ${index + 1} 組
+            </span>
+            <button onclick="deleteSet('${s.id}')" class="px-2.5 py-1 rounded-lg text-xs font-medium text-red-400 hover:bg-red-500/15 active:bg-red-500/25 transition flex items-center gap-1">
+              刪除
+            </button>
+          </div>
+
+          <div class="grid grid-cols-2 gap-3">
+            <div>
+              <label class="block text-[11px] font-semibold text-slate-400 mb-1">重量 / 強度 (lbs)</label>
+              <input type="text" inputmode="decimal" value="${escapeHtml(s.weight)}"
+                onchange="updateSetField('${s.id}', 'weight', this.value)"
+                placeholder="例如 100"
+                class="w-full bg-slate-900 border border-slate-600 rounded-xl px-3 py-2.5 text-white font-bold focus:outline-none focus:border-emerald-400">
+            </div>
+
+            <div>
+              <label class="block text-[11px] font-semibold text-slate-400 mb-1">次數 (Reps)</label>
+              <input type="text" value="${escapeHtml(s.reps)}"
+                onchange="updateSetField('${s.id}', 'reps', this.value)"
+                placeholder="例如 5、5、5"
+                class="w-full bg-slate-900 border border-slate-600 rounded-xl px-3 py-2.5 text-white font-semibold focus:outline-none focus:border-emerald-400">
+            </div>
+          </div>
+
+          <div>
+            <label class="block text-[11px] font-semibold text-slate-400 mb-1">變體 / 備註（不同練法可在此註記）</label>
+            <input type="text" value="${escapeHtml(s.note)}"
+              onchange="updateSetField('${s.id}', 'note', this.value)"
+              placeholder="例如：寬握、單手、遞減組、慢下快上"
+              class="w-full bg-slate-900 border border-slate-600 rounded-xl px-3 py-2.5 text-slate-200 focus:outline-none focus:border-emerald-400">
+          </div>
+        </div>
+      `).join('');
+    }
+
+    async function addNewSet() {
+      const ex = exercises.find(e => e.id === currentExerciseId);
+      const daySets = logs
+        .filter(l => l.exerciseId === currentExerciseId && l.date === currentDate)
+        .sort((a, b) => (a.createdAt || 0) - (b.createdAt || 0));
+
+      let newLog;
+      if (hasCustomFields(ex)) {
+        const firstKey = ex.customFields[0].key;
+        let firstVal = '';
+        if (daySets.length > 0 && daySets[daySets.length - 1].customValues) {
+          firstVal = daySets[daySets.length - 1].customValues[firstKey] || '';
+        } else {
+          const hist = logs
+            .filter(l => l.exerciseId === currentExerciseId && l.date < currentDate)
+            .sort((a, b) => b.date.localeCompare(a.date));
+          if (hist.length > 0 && hist[0].customValues) {
+            firstVal = hist[0].customValues[firstKey] || '';
+          }
+        }
+        const customValues = {};
+        if (firstVal !== '') customValues[firstKey] = firstVal;
+
+        newLog = {
+          id: generateId('log'),
+          exerciseId: currentExerciseId,
+          date: currentDate,
+          weight: '',
+          reps: '',
+          note: '',
+          customValues,
+          createdAt: Date.now()
+        };
+      } else {
+        let defaultWeight = '';
+        if (daySets.length > 0) {
+          defaultWeight = daySets[daySets.length - 1].weight || '';
+        } else {
+          const hist = logs
+            .filter(l => l.exerciseId === currentExerciseId && l.date < currentDate)
+            .sort((a, b) => b.date.localeCompare(a.date));
+          if (hist.length > 0) {
+            defaultWeight = hist[0].weight || '';
+          }
+        }
+
+        newLog = {
+          id: generateId('log'),
+          exerciseId: currentExerciseId,
+          date: currentDate,
+          weight: defaultWeight,
+          reps: '',
+          note: '',
+          createdAt: Date.now()
+        };
+      }
+
+      await dbPut('logs', newLog);
+      logs.push(newLog);
+      renderSetsList();
+      renderHistoryList();
+      showToast('已新增一組');
+    }
+
+    async function updateSetField(logId, field, value) {
+      const target = logs.find(l => l.id === logId);
+      if (!target) return;
+      target[field] = value;
+      await dbPut('logs', target);
+      renderHistoryList();
+      showToast('已儲存');
+    }
+
+    async function updateCustomSetField(logId, fieldKey, value) {
+      const target = logs.find(l => l.id === logId);
+      if (!target) return;
+      if (!target.customValues) target.customValues = {};
+      target.customValues[fieldKey] = value;
+      await dbPut('logs', target);
+      renderHistoryList();
+      showToast('已儲存');
+    }
+
+    async function deleteSet(logId) {
+      await dbDelete('logs', logId);
+      logs = logs.filter(l => l.id !== logId);
+      renderSetsList();
+      renderHistoryList();
+      showToast('已刪除該組');
+    }
+
+    // ==================== 管理自訂欄位彈窗 ====================
+    function openFieldsModal() {
+      const ex = exercises.find(e => e.id === currentExerciseId);
+      if (!ex) return;
+      document.getElementById('fieldsModalSubtitle').textContent = `項目：${ex.name}`;
+      if (hasCustomFields(ex)) {
+        tempCustomFields = ex.customFields.map(f => ({ ...f }));
+      } else {
+        tempCustomFields = [];
+      }
+      renderFieldsEditor();
+      const modal = document.getElementById('fieldsModal');
+      modal.classList.remove('hidden');
+      modal.classList.add('flex');
+    }
+
+    function closeFieldsModal() {
+      const modal = document.getElementById('fieldsModal');
+      modal.classList.add('hidden');
+      modal.classList.remove('flex');
+      tempCustomFields = [];
+    }
+
+    function renderFieldsEditor() {
+      const list = document.getElementById('fieldsEditorList');
+      if (tempCustomFields.length === 0) {
+        list.innerHTML = `
+          <div class="text-center py-5 px-3 rounded-2xl bg-slate-900/60 border border-dashed border-slate-700">
+            <p class="text-xs text-slate-300 font-semibold">目前使用「預設重訓欄位」</p>
+            <p class="text-[11px] text-slate-500 mt-1">重量 / 強度 (lbs)、次數 (Reps)、備註</p>
+          </div>
+        `;
+        return;
+      }
+
+      list.innerHTML = tempCustomFields.map((f, idx) => `
+        <div class="flex items-center gap-2 bg-slate-900/90 border border-slate-700 rounded-xl p-2">
+          <span class="text-[11px] font-bold text-slate-500 w-5 text-center shrink-0">${idx + 1}</span>
+          <input type="text" value="${escapeHtml(f.label)}" placeholder="欄位名稱"
+            onchange="updateTempField(${idx}, 'label', this.value)"
+            class="flex-1 min-w-0 bg-slate-800 border border-slate-600 rounded-lg px-2.5 py-1.5 text-sm text-white focus:outline-none focus:border-emerald-400">
+          <input type="text" value="${escapeHtml(f.unit || '')}" placeholder="單位"
+            onchange="updateTempField(${idx}, 'unit', this.value)"
+            class="w-20 bg-slate-800 border border-slate-600 rounded-lg px-2.5 py-1.5 text-sm text-slate-200 focus:outline-none focus:border-emerald-400">
+          <button type="button" onclick="removeTempField(${idx})" class="p-1.5 rounded-lg text-red-400 hover:bg-red-500/15 shrink-0" title="刪除此欄位">
+            <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+              <path stroke-linecap="round" stroke-linejoin="round" d="M6 18L18 6M6 6l12 12"/>
+            </svg>
+          </button>
+        </div>
+      `).join('');
+    }
+
+    function updateTempField(idx, prop, value) {
+      if (!tempCustomFields[idx]) return;
+      tempCustomFields[idx][prop] = value.trim();
+    }
+
+    function addFieldEditorRow() {
+      tempCustomFields.push({
+        key: 'cf_' + Date.now() + '_' + Math.random().toString(36).slice(2, 5),
+        label: '',
+        unit: '',
+        placeholder: '',
+        inputmode: 'text'
+      });
+      renderFieldsEditor();
+    }
+
+    function removeTempField(idx) {
+      tempCustomFields.splice(idx, 1);
+      renderFieldsEditor();
+    }
+
+    function applyFieldTemplate(type) {
+      if (type === 'strength') {
+        tempCustomFields = [];
+      } else if (type === 'running') {
+        tempCustomFields = DEFAULT_RUNNING_FIELDS.map(f => ({ ...f }));
+      }
+      renderFieldsEditor();
+    }
+
+    async function saveFieldsFromModal() {
+      const ex = exercises.find(e => e.id === currentExerciseId);
+      if (!ex) return;
+
+      const cleaned = tempCustomFields
+        .map(f => ({
+          key: f.key || ('cf_' + Math.random().toString(36).slice(2, 7)),
+          label: (f.label || '').trim(),
+          unit: (f.unit || '').trim(),
+          placeholder: f.placeholder || '',
+          inputmode: f.inputmode || 'text'
+        }))
+        .filter(f => f.label !== '');
+
+      if (cleaned.length > 0) {
+        ex.customFields = cleaned;
+      } else {
+        delete ex.customFields;
+      }
+
+      await dbPut('exercises', ex);
+      closeFieldsModal();
+      renderDetailView();
+      showToast('欄位設定已儲存');
+    }
+
+    function toggleHistorySection() {
+      const list = document.getElementById('historyList');
+      const chevron = document.getElementById('historyChevron');
+      list.classList.toggle('hidden');
+      chevron.classList.toggle('rotate-180');
+    }
+
+    function renderHistoryList() {
+      const ex = exercises.find(e => e.id === currentExerciseId);
+      const list = document.getElementById('historyList');
+      const exLogs = logs.filter(l => l.exerciseId === currentExerciseId);
+
+      const grouped = {};
+      for (const l of exLogs) {
+        if (!grouped[l.date]) grouped[l.date] = [];
+        grouped[l.date].push(l);
+      }
+
+      const sortedDates = Object.keys(grouped).sort((a, b) => b.localeCompare(a));
+      document.getElementById('historyCountBadge').textContent = sortedDates.length;
+
+      if (sortedDates.length === 0) {
+        list.innerHTML = `<p class="text-center text-xs text-slate-500 py-4">尚無任何歷史紀錄</p>`;
+        return;
+      }
+
+      list.innerHTML = sortedDates.map(date => {
+        const daySets = grouped[date].sort((a, b) => (a.createdAt || 0) - (b.createdAt || 0));
+        const setsHtml = daySets.map((s, idx) => {
+          const text = formatSetInlineSummary(ex, s);
+          return `<div class="text-xs text-slate-300 flex items-start gap-2">
+            <span class="text-emerald-400 font-bold shrink-0">#${idx + 1}</span>
+            <span class="leading-relaxed">${escapeHtml(text)}</span>
+          </div>`;
+        }).join('');
+
+        return `
+          <div onclick="jumpToDate('${date}')" class="bg-cardbg/70 hover:bg-slate-800 border border-slate-700/70 rounded-xl p-3 cursor-pointer transition">
+            <div class="flex items-center justify-between mb-1.5">
+              <span class="text-xs font-bold text-blue-400">${date}</span>
+              <span class="text-[11px] text-slate-400">${daySets.length} 組 • 點擊查看</span>
+            </div>
+            <div class="space-y-1">${setsHtml}</div>
+          </div>
+        `;
+      }).join('');
+    }
+
+    function jumpToDate(date) {
+      currentDate = date;
+      document.getElementById('workoutDateInput').value = currentDate;
+      renderDetailView();
+      window.scrollTo({ top: 0, behavior: 'smooth' });
+    }
+
+    // ==================== 項目彈窗與肌群選擇 ====================
+    function renderModalMuscleChips() {
+      const container = document.getElementById('modalMuscleChips');
+      container.innerHTML = ALL_MUSCLES.map(m => {
+        const active = modalTempMuscles.includes(m);
+        return `<button type="button" onclick="toggleModalMuscle('${m}')" class="px-2.5 py-1.5 rounded-xl text-xs font-semibold border transition flex items-center gap-1.5 ${
+          active
+            ? 'bg-emerald-500/20 border-emerald-400 text-emerald-300'
+            : 'bg-slate-900 border-slate-700 text-slate-400 hover:border-slate-500'
+        }">
+          <span class="w-2 h-2 rounded-full ${MUSCLE_COLORS[m] || 'bg-emerald-500'} ${active ? '' : 'opacity-40'}"></span>
+          ${escapeHtml(m)}
+        </button>`;
+      }).join('');
+    }
+
+    function toggleModalMuscle(muscle) {
+      const idx = modalTempMuscles.indexOf(muscle);
+      if (idx >= 0) {
+        modalTempMuscles.splice(idx, 1);
+      } else {
+        modalTempMuscles.push(muscle);
+      }
+      renderModalMuscleChips();
+    }
+
+    function renderModalPreview(ex) {
+      const preview = document.getElementById('modalImagePreview');
+      if (modalTempImage) {
+        preview.innerHTML = `<img src="${modalTempImage}" class="w-full h-full object-cover">`;
+      } else {
+        preview.innerHTML = `<span class="text-4xl">${(ex && ex.emoji) || '🏋️'}</span>`;
+      }
+    }
+
+    function openExerciseModal(exerciseId = null) {
+      editingExerciseId = exerciseId;
+      modalImageChanged = false;
+      const modal = document.getElementById('exerciseModal');
+      const deleteBtn = document.getElementById('modalDeleteBtn');
+      const nameInput = document.getElementById('modalExerciseName');
+
+      if (exerciseId) {
+        const ex = exercises.find(e => e.id === exerciseId);
+        if (!ex) return;
+        document.getElementById('modalTitle').textContent = '編輯健身項目';
+        nameInput.value = ex.name;
+        modalTempImage = ex.customImage || null;
+        modalTempMuscles = [...getExerciseMuscles(ex)];
+        deleteBtn.classList.remove('hidden');
+        renderModalPreview(ex);
+      } else {
+        document.getElementById('modalTitle').textContent = '新增健身項目';
+        nameInput.value = '';
+        modalTempImage = null;
+        modalTempMuscles = [];
+        deleteBtn.classList.add('hidden');
+        renderModalPreview(null);
+      }
+
+      renderModalMuscleChips();
+      modal.classList.remove('hidden');
+      modal.classList.add('flex');
+    }
+
+    function closeExerciseModal() {
+      const modal = document.getElementById('exerciseModal');
+      modal.classList.add('hidden');
+      modal.classList.remove('flex');
+      editingExerciseId = null;
+      modalTempImage = null;
+      modalImageChanged = false;
+      modalTempMuscles = [];
+      document.getElementById('modalImageInput').value = '';
+    }
+
+    async function handleModalImageSelect(event) {
+      const file = event.target.files[0];
+      if (!file) return;
+      try {
+        modalTempImage = await fileToDataURL(file);
+        modalImageChanged = true;
+        const ex = editingExerciseId ? exercises.find(e => e.id === editingExerciseId) : null;
+        renderModalPreview(ex);
+      } catch (err) {
+        console.error(err);
+        showToast('圖片讀取失敗', true);
+      }
+    }
+
+    function resetModalImageToDefault() {
+      modalTempImage = null;
+      modalImageChanged = true;
+      const ex = editingExerciseId ? exercises.find(e => e.id === editingExerciseId) : null;
+      renderModalPreview(ex);
+    }
+
+    async function saveExerciseFromModal() {
+      const name = document.getElementById('modalExerciseName').value.trim();
+      if (!name) {
+        showToast('請輸入項目名稱', true);
+        return;
+      }
+
+      if (editingExerciseId) {
+        const ex = exercises.find(e => e.id === editingExerciseId);
+        if (!ex) return;
+        ex.name = name;
+        ex.muscles = [...modalTempMuscles];
+        if (modalImageChanged) {
+          ex.customImage = modalTempImage;
+        }
+        await dbPut('exercises', ex);
+        renderHomeGrid();
+        if (currentExerciseId === ex.id) {
+          renderDetailView();
+        }
+        showToast('已更新項目');
+      } else {
+        const newEx = {
+          id: generateId('ex'),
+          name,
+          emoji: '🏋️',
+          customImage: modalTempImage,
+          description: '',
+          muscles: [...modalTempMuscles],
+          order: exercises.length + 1
+        };
+        await dbPut('exercises', newEx);
+        exercises.push(newEx);
+        renderHomeGrid();
+        showToast('已新增項目');
+      }
+
+      closeExerciseModal();
+    }
+
+    async function deleteCurrentModalExercise() {
+      if (!editingExerciseId) return;
+      const targetId = editingExerciseId;
+      await dbDelete('exercises', targetId);
+      exercises = exercises.filter(e => e.id !== targetId);
+
+      const relatedLogs = logs.filter(l => l.exerciseId === targetId);
+      for (const l of relatedLogs) {
+        await dbDelete('logs', l.id);
+      }
+      logs = logs.filter(l => l.exerciseId !== targetId);
+
+      closeExerciseModal();
+      if (currentExerciseId === targetId) {
+        goHome();
+      } else {
+        renderHomeGrid();
+      }
+      showToast('已刪除項目');
+    }
+
+    function triggerQuickImageUpload() {
+      if (!currentExerciseId) return;
+      document.getElementById('quickImageInput').click();
+    }
+
+    document.getElementById('quickImageInput').addEventListener('change', async (e) => {
+      const file = e.target.files[0];
+      e.target.value = '';
+      if (!file || !currentExerciseId) return;
+
+      try {
+        const dataUrl = await fileToDataURL(file);
+        const ex = exercises.find(item => item.id === currentExerciseId);
+        if (!ex) return;
+        ex.customImage = dataUrl;
+        await dbPut('exercises', ex);
+        renderDetailView();
+        showToast('圖片已更新');
+      } catch (err) {
+        console.error(err);
+        showToast('換圖失敗', true);
+      }
+    });
+
+    // ==================== 雙軌匯出 / 匯入 (CSV + JSON) ====================
+    function openBackupModal() {
+      const modal = document.getElementById('backupModal');
+      modal.classList.remove('hidden');
+      modal.classList.add('flex');
+    }
+
+    function closeBackupModal() {
+      const modal = document.getElementById('backupModal');
+      modal.classList.add('hidden');
+      modal.classList.remove('flex');
+    }
+
+    function csvEscape(val) {
+      const str = String(val === undefined || val === null ? '' : val);
+      if (str.includes(',') || str.includes('"') || str.includes('\n')) {
+        return '"' + str.replace(/"/g, '""') + '"';
+      }
+      return str;
+    }
+
+    function parseCSVLine(line) {
+      const result = [];
+      let current = '';
+      let inQuotes = false;
+      for (let i = 0; i < line.length; i++) {
+        const ch = line[i];
+        if (ch === '"') {
+          if (inQuotes && line[i + 1] === '"') {
+            current += '"';
+            i++;
+          } else {
+            inQuotes = !inQuotes;
+          }
+        } else if (ch === ',' && !inQuotes) {
+          result.push(current);
+          current = '';
+        } else {
+          current += ch;
+        }
+      }
+      result.push(current);
+      return result;
+    }
+
+    function exportCSV() {
+      try {
+        const exMap = new Map(exercises.map(ex => [ex.id, ex]));
+        const sortedLogs = [...logs].sort((a, b) => {
+          if (a.date !== b.date) return a.date.localeCompare(b.date);
+          if (a.exerciseId !== b.exerciseId) return a.exerciseId.localeCompare(b.exerciseId);
+          return (a.createdAt || 0) - (b.createdAt || 0);
+        });
+
+        const groupCounters = {};
+        const rows = [['日期', '項目名稱', '組數', '磅數', '次數', '備註']];
+
+        for (const l of sortedLogs) {
+          const ex = exMap.get(l.exerciseId);
+          const exName = ex ? ex.name : '未知項目';
+          const key = `${l.date}__${l.exerciseId}`;
+          groupCounters[key] = (groupCounters[key] || 0) + 1;
+
+          let weightOut = l.weight || '';
+          let repsOut = l.reps || '';
+          let noteOut = l.note || '';
+
+          if (hasCustomFields(ex) && l.customValues) {
+            const parts = [];
+            for (const f of ex.customFields) {
+              const v = l.customValues[f.key];
+              if (v !== undefined && v !== '') {
+                parts.push(`${f.label}:${v}${f.unit || ''}`);
+              }
+            }
+            if (parts.length > 0) {
+              noteOut = [parts.join(' / '), noteOut].filter(Boolean).join(' | ');
+            }
+          }
+
+          rows.push([
+            l.date,
+            exName,
+            groupCounters[key],
+            weightOut,
+            repsOut,
+            noteOut
+          ]);
+        }
+
+        const csvContent = '\uFEFF' + rows.map(r => r.map(csvEscape).join(',')).join('\r\n');
+        const blob = new Blob([csvContent], { type: 'text/csv;charset=utf-8;' });
+        const url = URL.createObjectURL(blob);
+        const a = document.createElement('a');
+        a.href = url;
+        a.download = `GymLog_Records_${getTodayString()}.csv`;
+        document.body.appendChild(a);
+        a.click();
+        document.body.removeChild(a);
+        URL.revokeObjectURL(url);
+        closeBackupModal();
+        showToast('CSV 表格匯出成功');
+      } catch (err) {
+        console.error(err);
+        showToast('CSV 匯出失敗', true);
+      }
+    }
+
+    document.getElementById('importCsvInput').addEventListener('change', async (e) => {
+      const file = e.target.files[0];
+      e.target.value = '';
+      if (!file) return;
+
+      try {
+        const rawText = await file.text();
+        const text = rawText.replace(/^\uFEFF/, '');
+        const lines = text.split(/\r?\n/).filter(line => line.trim() !== '');
+        if (lines.length < 2) {
+          showToast('CSV 檔案沒有資料列', true);
+          return;
+        }
+
+        let importedCount = 0;
+        let createdExCount = 0;
+        const baseTime = Date.now();
+
+        for (let i = 1; i < lines.length; i++) {
+          const cols = parseCSVLine(lines[i]);
+          if (cols.length < 2) continue;
+
+          const dateRaw = (cols[0] || '').trim();
+          const exName = (cols[1] || '').trim();
+          if (!dateRaw || !exName) continue;
+
+          const date = dateRaw.replace(/\//g, '-');
+          const setNum = parseInt(cols[2], 10) || i;
+          const weight = (cols[3] || '').trim();
+          const reps = (cols[4] || '').trim();
+          const note = (cols[5] || '').trim();
+
+          let ex = exercises.find(item => item.name.trim().toLowerCase() === exName.toLowerCase());
+          if (!ex) {
+            ex = {
+              id: generateId('ex'),
+              name: exName,
+              emoji: '🏋️',
+              customImage: null,
+              description: '',
+              muscles: [],
+              order: exercises.length + 1
+            };
+            await dbPut('exercises', ex);
+            exercises.push(ex);
+            createdExCount++;
+          }
+
+          const newLog = {
+            id: generateId('log'),
+            exerciseId: ex.id,
+            date,
+            weight,
+            reps,
+            note,
+            createdAt: baseTime + i + setNum * 10
+          };
+          await dbPut('logs', newLog);
+          logs.push(newLog);
+          importedCount++;
+        }
+
+        exercises.sort((a, b) => (a.order || 999) - (b.order || 999));
+        renderHomeGrid();
+        closeBackupModal();
+        showToast(`匯入 ${importedCount} 筆紀錄${createdExCount ? `（新增 ${createdExCount} 項目）` : ''}`);
+      } catch (err) {
+        console.error(err);
+        showToast('CSV 匯入失敗，請確認格式', true);
+      }
+    });
+
+    async function exportBackup() {
+      try {
+        const payload = {
+          app: 'GymLogPWA',
+          version: 4,
+          exportedAt: new Date().toISOString(),
+          exercises,
+          logs
+        };
+        const blob = new Blob([JSON.stringify(payload)], { type: 'application/json' });
+        const url = URL.createObjectURL(blob);
+        const a = document.createElement('a');
+        a.href = url;
+        a.download = `GymLog_Backup_${getTodayString()}.json`;
+        document.body.appendChild(a);
+        a.click();
+        document.body.removeChild(a);
+        URL.revokeObjectURL(url);
+        closeBackupModal();
+        showToast('JSON 完整備份匯出成功');
+      } catch (err) {
+        console.error(err);
+        showToast('匯出失敗', true);
+      }
+    }
+
+    document.getElementById('importFileInput').addEventListener('change', async (e) => {
+      const file = e.target.files[0];
+      e.target.value = '';
+      if (!file) return;
+
+      try {
+        const text = await file.text();
+        const data = JSON.parse(text);
+        if (!Array.isArray(data.exercises) || !Array.isArray(data.logs)) {
+          showToast('備份檔格式不正確', true);
+          return;
+        }
+
+        await dbClear('exercises');
+        await dbClear('logs');
+
+        for (const ex of data.exercises) {
+          await dbPut('exercises', ex);
+        }
+        for (const log of data.logs) {
+          await dbPut('logs', log);
+        }
+
+        exercises = data.exercises.sort((a, b) => (a.order || 999) - (b.order || 999));
+        logs = data.logs;
+        renderHomeGrid();
+        closeBackupModal();
+        showToast(`還原成功（${exercises.length} 項）`);
+      } catch (err) {
+        console.error(err);
+        showToast('匯入失敗，請確認檔案', true);
+      }
+    });
+
+    window.addEventListener('DOMContentLoaded', initApp);
+  </script>
+</body>
+</html>
