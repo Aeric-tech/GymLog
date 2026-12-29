@@ -1,0 +1,1436 @@
+<!DOCTYPE html>
+<html lang="zh-Hant" class="dark">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover">
+
+  <!-- iPhone PWA 專屬設定 -->
+  <meta name="apple-mobile-web-app-capable" content="yes">
+  <meta name="mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+  <meta name="apple-mobile-web-app-title" content="健身記事本">
+  <meta name="theme-color" content="#0F172A">
+
+  <title>健身記事本 v7 - GymLog</title>
+
+  <script src="https://cdn.tailwindcss.com"></script>
+  <script src="https://cdn.jsdelivr.net/npm/sortablejs@1.15.2/Sortable.min.js"></script>
+  <script>
+    tailwind.config = {
+      darkMode: 'class',
+      theme: {
+        extend: {
+          colors: {
+            slatebg: '#0F172A',
+            cardbg: '#1E293B',
+            accent: '#10B981',
+            accentHover: '#059669',
+            electric: '#3B82F6',
+          },
+          fontFamily: {
+            sans: ['-apple-system', 'BlinkMacSystemFont', '"Segoe UI"', 'Roboto', '"Helvetica Neue"', 'Arial', 'sans-serif'],
+          }
+        }
+      }
+    }
+  </script>
+
+  <style>
+    :root {
+      --sat: env(safe-area-inset-top);
+      --sab: env(safe-area-inset-bottom);
+    }
+    body {
+      background-color: #0F172A;
+      color: #F8FAFC;
+      -webkit-tap-highlight-color: transparent;
+      overscroll-behavior-y: none;
+      padding-bottom: calc(2rem + var(--sab));
+    }
+    .sticky-header {
+      padding-top: calc(0.75rem + var(--sat));
+      background-color: rgba(15, 23, 42, 0.88);
+      backdrop-filter: blur(12px);
+      -webkit-backdrop-filter: blur(12px);
+    }
+    input, textarea, select { font-size: 16px !important; }
+    .tap-card:active { transform: scale(0.97); transition: transform 0.1s ease; }
+    .sortable-ghost { opacity: 0.35; border: 2px dashed #10B981 !important; }
+    .drag-handle { touch-action: none; }
+    @keyframes fadeSlideUp {
+      from { opacity: 0; transform: translate(-50%, 16px); }
+      to { opacity: 1; transform: translate(-50%, 0); }
+    }
+    .toast-enter { animation: fadeSlideUp 0.25s ease-out forwards; }
+    .muscle-dot {
+      position: absolute;
+      transform: translate(-50%, -50%);
+      border-radius: 9999px;
+      pointer-events: auto;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      font-weight: 800;
+      color: #fff;
+      text-shadow: 0 1px 3px rgba(0,0,0,0.9);
+      box-shadow: 0 0 12px rgba(0,0,0,0.55);
+      transition: transform 0.15s ease;
+    }
+
+    @keyframes heatPulseHigh {
+      0%, 100% { transform: translate(-50%, -50%) scale(1); box-shadow: 0 0 0 0 rgba(239, 68, 68, 0.85), 0 0 18px rgba(239, 68, 68, 0.9); }
+      50% { transform: translate(-50%, -50%) scale(1.16); box-shadow: 0 0 0 10px rgba(239, 68, 68, 0), 0 0 28px rgba(248, 113, 113, 1); }
+    }
+    @keyframes heatPulseMid {
+      0%, 100% { transform: translate(-50%, -50%) scale(1); box-shadow: 0 0 0 0 rgba(245, 158, 11, 0.75), 0 0 14px rgba(245, 158, 11, 0.8); }
+      50% { transform: translate(-50%, -50%) scale(1.12); box-shadow: 0 0 0 8px rgba(245, 158, 11, 0), 0 0 22px rgba(251, 191, 36, 0.95); }
+    }
+    @keyframes heatPulseLow {
+      0%, 100% { transform: translate(-50%, -50%) scale(1); box-shadow: 0 0 0 0 rgba(16, 185, 129, 0.65), 0 0 10px rgba(16, 185, 129, 0.7); }
+      50% { transform: translate(-50%, -50%) scale(1.08); box-shadow: 0 0 0 6px rgba(16, 185, 129, 0), 0 0 16px rgba(52, 211, 153, 0.85); }
+    }
+    .pulse-high { animation: heatPulseHigh 1.15s ease-in-out infinite; }
+    .pulse-mid  { animation: heatPulseMid 1.6s ease-in-out infinite; }
+    .pulse-low  { animation: heatPulseLow 2.2s ease-in-out infinite; }
+    .muscle-callout {
+      position: absolute;
+      transform: translateY(-50%);
+      display: inline-flex;
+      align-items: center;
+      gap: 4px;
+      padding: 2px 7px;
+      border-radius: 9999px;
+      font-size: 10px;
+      font-weight: 800;
+      line-height: 1.2;
+      white-space: nowrap;
+      backdrop-filter: blur(6px);
+      -webkit-backdrop-filter: blur(6px);
+      border: 1px solid rgba(255,255,255,0.22);
+      box-shadow: 0 4px 12px rgba(0,0,0,0.55);
+      pointer-events: none;
+      z-index: 15;
+    }
+    .callout-high { background: rgba(185, 28, 28, 0.92); color: #fff; animation: calloutBlinkHigh 1.15s ease-in-out infinite; }
+    .callout-mid  { background: rgba(180, 83, 9, 0.92); color: #fef3c7; animation: calloutBlinkMid 1.6s ease-in-out infinite; }
+    .callout-low  { background: rgba(4, 120, 87, 0.92); color: #d1fae5; animation: calloutBlinkLow 2.2s ease-in-out infinite; }
+    @keyframes calloutBlinkHigh {
+      0%, 100% { filter: brightness(1); box-shadow: 0 0 8px rgba(239,68,68,0.65); }
+      50% { filter: brightness(1.35); box-shadow: 0 0 18px rgba(248,113,113,0.95); }
+    }
+    @keyframes calloutBlinkMid {
+      0%, 100% { filter: brightness(1); box-shadow: 0 0 6px rgba(245,158,11,0.55); }
+      50% { filter: brightness(1.25); box-shadow: 0 0 14px rgba(251,191,36,0.85); }
+    }
+    @keyframes calloutBlinkLow {
+      0%, 100% { filter: brightness(1); box-shadow: 0 0 5px rgba(16,185,129,0.45); }
+      50% { filter: brightness(1.2); box-shadow: 0 0 11px rgba(52,211,153,0.75); }
+    }
+
+    .muscle-dot:hover { transform: translate(-50%, -50%) scale(1.18); z-index: 20; }
+  </style>
+</head>
+<body class="min-h-screen antialiased selection:bg-accent/30 selection:text-emerald-200">
+
+  <!-- Toast -->
+  <div id="toast" class="fixed bottom-8 left-1/2 -translate-x-1/2 z-50 hidden px-5 py-3 rounded-full bg-emerald-500 text-slate-950 font-semibold text-sm shadow-2xl whitespace-nowrap"></div>
+
+  <!-- 隱藏檔案輸入 -->
+  <input type="file" id="importFileInput" accept=".json,application/json" class="hidden">
+  <input type="file" id="importCsvInput" accept=".csv,text/csv" class="hidden">
+  <input type="file" id="quickImageInput" accept="image/png,image/jpeg,image/gif,image/webp" class="hidden">
+  <input type="file" id="refImageInput" accept="image/png,image/jpeg,image/gif,image/webp" multiple class="hidden">
+  <input type="file" id="frontMapInput" accept="image/png,image/jpeg,image/webp" class="hidden">
+  <input type="file" id="backMapInput" accept="image/png,image/jpeg,image/webp" class="hidden">
+
+  <!-- ==================== 視圖 1：首頁 ==================== -->
+  <div id="homeView" class="max-w-3xl mx-auto">
+    <header class="sticky top-0 z-30 sticky-header px-4 pb-3 border-b border-slate-800/80">
+      <div class="flex items-center justify-between gap-2">
+        <div class="flex items-center gap-2.5 min-w-0">
+          <div class="w-9 h-9 rounded-xl bg-gradient-to-br from-emerald-400 to-teal-600 flex items-center justify-center shadow-lg shadow-emerald-500/20 shrink-0">
+            <svg class="w-5 h-5 text-slate-950" fill="none" stroke="currentColor" stroke-width="2.5" viewBox="0 0 24 24">
+              <path stroke-linecap="round" stroke-linejoin="round" d="M3 10h2m14 0h2M7 6v12M17 6v12M7 12h10"/>
+            </svg>
+          </div>
+          <div class="truncate">
+            <h1 class="text-lg font-bold tracking-tight text-white leading-tight truncate">健身記事本 v7</h1>
+            <p class="text-[11px] text-slate-400 font-medium truncate">細項肌群 • 解剖人體圖 • +1/+0.5</p>
+          </div>
+        </div>
+        <div class="flex items-center gap-1.5 shrink-0">
+          <button onclick="openStatsView()" class="px-2.5 py-2 rounded-xl bg-blue-500/15 hover:bg-blue-500/25 border border-blue-500/35 text-xs font-semibold text-blue-300 flex items-center gap-1 transition">
+            <span>統計人體圖</span>
+          </button>
+          <button onclick="openBackupModal()" class="px-2.5 py-2 rounded-xl bg-slate-800 hover:bg-slate-700 border border-slate-700 text-xs font-semibold text-slate-100 flex items-center gap-1 transition">
+            <span>備份</span>
+          </button>
+        </div>
+      </div>
+    </header>
+
+    <main class="px-4 pt-4 pb-24">
+      <div class="flex items-center justify-between mb-3">
+        <span class="text-xs font-semibold uppercase tracking-wider text-slate-400">
+          我的訓練項目 (<span id="exerciseCount">0</span>)
+        </span>
+        <span class="text-[11px] text-slate-400">⋮⋮ 拖曳可排序</span>
+      </div>
+      <div id="exerciseGrid" class="grid grid-cols-2 sm:grid-cols-3 gap-3.5"></div>
+    </main>
+
+    <div class="fixed right-5 z-30" style="bottom: calc(1.25rem + var(--sab));">
+      <button onclick="openExerciseModal()" class="flex items-center gap-2 px-5 py-3.5 rounded-full bg-accent hover:bg-accentHover active:scale-95 text-slate-950 font-bold text-sm shadow-xl shadow-emerald-500/30 transition">
+        <span>＋ 新增項目</span>
+      </button>
+    </div>
+  </div>
+
+  <!-- ==================== 視圖 2：項目內頁 ==================== -->
+  <div id="detailView" class="hidden max-w-3xl mx-auto">
+    <header class="sticky top-0 z-30 sticky-header px-3 pb-3 border-b border-slate-800/80">
+      <div class="flex items-center justify-between gap-2">
+        <button onclick="goHome()" class="flex items-center gap-1 px-2.5 py-2 -ml-1 rounded-xl text-slate-300 hover:bg-slate-800">
+          <span class="text-sm font-semibold">← 返回</span>
+        </button>
+        <h2 id="detailTitle" class="text-base font-bold text-white truncate flex-1 text-center px-1">項目名稱</h2>
+        <button onclick="triggerQuickImageUpload()" class="px-2.5 py-2 rounded-xl bg-slate-800 border border-slate-700 text-xs font-medium text-emerald-400 shrink-0">換圖</button>
+      </div>
+    </header>
+
+    <main class="px-4 pt-4 pb-28 space-y-4">
+      <!-- 主圖 -->
+      <div class="relative w-full h-48 sm:h-60 rounded-2xl bg-cardbg border border-slate-700/80 overflow-hidden flex items-center justify-center">
+        <div id="detailImageContainer" onclick="triggerQuickImageUpload()" class="w-full h-full flex items-center justify-center p-2 cursor-pointer"></div>
+        <button onclick="triggerQuickImageUpload()" class="absolute bottom-3 right-3 px-3 py-1.5 rounded-full bg-slate-900/85 border border-slate-600 text-xs text-slate-200">更換主圖</button>
+      </div>
+
+      <!-- 細項肌群標籤 -->
+      <div class="bg-cardbg rounded-2xl p-3.5 border border-slate-700/80 space-y-2.5">
+        <div class="flex items-center justify-between">
+          <span class="text-xs font-bold text-rose-300">對應訓練肌群（細項）</span>
+          <button onclick="openExerciseModal(currentExerciseId)" class="px-2.5 py-1 rounded-lg bg-slate-800 border border-slate-600 text-[11px] font-semibold text-emerald-400">編輯 / 套用 PDF 肌群</button>
+        </div>
+        <div id="detailMuscleTags" class="flex flex-wrap items-center gap-1.5"></div>
+        <!-- 該項目的迷你解剖人體標記圖 -->
+        <div id="detailMiniBodyMap" class="grid grid-cols-2 gap-2 pt-1"></div>
+      </div>
+
+      <!-- 參考圖示區 -->
+      <section class="bg-cardbg rounded-2xl p-3.5 border border-slate-700/80 space-y-2.5">
+        <div class="flex items-center justify-between">
+          <div>
+            <h3 class="text-xs font-bold text-cyan-300">動作參考圖示（發力 / 錯誤示範）</h3>
+            <p class="text-[11px] text-slate-400">可新增多張截圖或照片，點擊可放大檢視</p>
+          </div>
+          <button onclick="document.getElementById('refImageInput').click()" class="px-2.5 py-1.5 rounded-xl bg-cyan-500/15 border border-cyan-500/35 text-xs font-semibold text-cyan-300">+ 新增圖示</button>
+        </div>
+        <div id="refImagesGrid" class="flex gap-2.5 overflow-x-auto pb-1"></div>
+      </section>
+
+      <!-- 休息倒數計時器 -->
+      <section class="bg-cardbg rounded-2xl p-3.5 border border-slate-700/80">
+        <div class="flex flex-wrap items-center justify-between gap-3">
+          <div class="flex items-center gap-3">
+            <div class="w-12 h-11 rounded-2xl bg-amber-500/15 border border-amber-500/30 flex items-center justify-center font-mono text-base font-extrabold text-amber-300" id="timerDisplay">01:30</div>
+            <div>
+              <div class="text-xs font-bold text-white">組間休息倒數</div>
+              <div class="flex items-center gap-1.5 mt-1">
+                <input type="number" id="restSecondsInput" min="5" max="600" step="5" value="90" onchange="updateRestSecondsConfig()" class="w-20 bg-slate-900 border border-slate-600 rounded-lg px-2 py-1 text-xs text-white font-semibold">
+                <span class="text-[11px] text-slate-400">秒</span>
+                <button onclick="setQuickRest(60)" class="px-1.5 py-0.5 rounded bg-slate-800 text-[10px] text-slate-300">60s</button>
+                <button onclick="setQuickRest(90)" class="px-1.5 py-0.5 rounded bg-slate-800 text-[10px] text-slate-300">90s</button>
+                <button onclick="setQuickRest(120)" class="px-1.5 py-0.5 rounded bg-slate-800 text-[10px] text-slate-300">120s</button>
+              </div>
+            </div>
+          </div>
+          <div class="flex items-center gap-1.5">
+            <button id="timerToggleBtn" onclick="toggleRestTimer()" class="px-3.5 py-2 rounded-xl bg-amber-400 hover:bg-amber-300 text-slate-950 text-xs font-bold">開始</button>
+            <button onclick="resetRestTimer()" class="px-3 py-2 rounded-xl bg-slate-800 border border-slate-600 text-xs font-semibold text-slate-200">重設</button>
+          </div>
+        </div>
+      </section>
+
+      <!-- 動作說明 -->
+      <div class="bg-cardbg rounded-2xl p-3.5 border border-slate-700/80 space-y-2">
+        <div class="flex items-center justify-between">
+          <span class="text-xs font-bold text-amber-400">動作說明與發力提醒</span>
+          <span id="descSaveStatus" class="text-[11px] text-slate-500">離開輸入框自動儲存</span>
+        </div>
+        <textarea id="exerciseDescInput" rows="2" onchange="saveExerciseDescription()" placeholder="椅背高度、握距、發力提醒、常見錯誤..." class="w-full bg-slate-900/90 border border-slate-700 rounded-xl px-3 py-2 text-slate-200 placeholder-slate-500 focus:outline-none focus:border-amber-400 resize-y"></textarea>
+      </div>
+
+      <!-- 訓練日期 -->
+      <div class="bg-cardbg rounded-2xl p-3.5 border border-slate-700/80 flex items-center justify-between gap-3">
+        <span class="text-sm font-semibold text-slate-300">訓練日期</span>
+        <div class="flex items-center gap-2">
+          <input type="date" id="workoutDateInput" onchange="onDateChange()" class="bg-slate-900 border border-slate-600 rounded-xl px-3 py-2 text-white font-semibold">
+          <button onclick="setTodayDate()" class="px-2.5 py-2 rounded-xl bg-slate-800 text-xs font-medium text-emerald-400 border border-slate-700">今天</button>
+        </div>
+      </div>
+
+      <!-- 上次參考 -->
+      <div id="lastWorkoutBanner" class="hidden bg-blue-500/10 border border-blue-500/30 rounded-2xl p-3.5">
+        <div id="lastWorkoutTitle" class="text-xs font-bold text-blue-400 mb-1.5">上次訓練參考</div>
+        <div id="lastWorkoutSummary" class="text-sm text-slate-200 space-y-1"></div>
+      </div>
+
+      <!-- 組數紀錄 -->
+      <section>
+        <div class="flex items-center justify-between mb-2.5 px-1 gap-2">
+          <h3 class="text-sm font-bold text-white flex items-center gap-2">
+            <span>組數紀錄</span>
+            <span id="setsCountBadge" class="px-2 py-0.5 text-xs rounded-full bg-slate-800 text-emerald-400 border border-slate-700">0 組</span>
+          </h3>
+          <button onclick="openFieldsModal()" class="px-2.5 py-1.5 rounded-xl bg-slate-800 border border-slate-600 text-xs font-semibold text-emerald-400">有氧/自訂欄位</button>
+        </div>
+
+        <div id="setsContainer" class="space-y-3"></div>
+
+        <button id="addSetBtn" onclick="addNewSet()" class="mt-4 w-full py-4 rounded-2xl bg-accent hover:bg-accentHover active:scale-[0.98] text-slate-950 font-bold text-base shadow-lg shadow-emerald-500/20 flex items-center justify-center gap-2">
+          <span id="addSetBtnText">＋ 新增一組（複製磅數）</span>
+        </button>
+      </section>
+
+      <!-- 歷史紀錄 -->
+      <section class="pt-4 border-t border-slate-800/80">
+        <button onclick="toggleHistorySection()" class="w-full flex items-center justify-between px-3 py-3 rounded-2xl bg-cardbg border border-slate-700/70">
+          <div class="flex items-center gap-2">
+            <span class="text-sm font-bold text-slate-200">過往歷史訓練紀錄</span>
+            <span id="historyCountBadge" class="px-2 py-0.5 text-xs rounded-full bg-slate-900 text-slate-400">0</span>
+          </div>
+          <span id="historyChevron" class="text-slate-400 transition-transform">▼</span>
+        </button>
+        <div id="historyList" class="hidden mt-3 space-y-2.5"></div>
+      </section>
+    </main>
+  </div>
+
+  <!-- ==================== 視圖 3：統計資料與解剖人體圖 ==================== -->
+  <div id="statsView" class="hidden max-w-3xl mx-auto">
+    <header class="sticky top-0 z-30 sticky-header px-3 pb-3 border-b border-slate-800/80">
+      <div class="flex items-center justify-between gap-2">
+        <button onclick="goHome()" class="flex items-center gap-1 px-2.5 py-2 -ml-1 rounded-xl text-slate-300 hover:bg-slate-800">
+          <span class="text-sm font-semibold">← 返回</span>
+        </button>
+        <h2 class="text-base font-bold text-white flex-1 text-center">細項肌群與解剖人體圖</h2>
+        <div class="w-14"></div>
+      </div>
+    </header>
+
+    <main class="px-4 pt-4 pb-20 space-y-5">
+      <div class="bg-cardbg rounded-2xl p-1.5 border border-slate-700/80 grid grid-cols-4 gap-1">
+        <button data-period="week" onclick="setStatsPeriod('week')" class="stats-period-btn py-2 rounded-xl text-xs font-bold">本週</button>
+        <button data-period="month" onclick="setStatsPeriod('month')" class="stats-period-btn py-2 rounded-xl text-xs font-bold">本月</button>
+        <button data-period="quarter" onclick="setStatsPeriod('quarter')" class="stats-period-btn py-2 rounded-xl text-xs font-bold">本季</button>
+        <button data-period="all" onclick="setStatsPeriod('all')" class="stats-period-btn py-2 rounded-xl text-xs font-bold">全部</button>
+      </div>
+
+      <div class="flex items-center justify-between px-1">
+        <button onclick="shiftStatsOffset(-1)" class="px-3 py-1.5 rounded-xl bg-slate-800 border border-slate-700 text-xs font-semibold text-slate-200">← 上一期</button>
+        <div id="statsRangeLabel" class="text-xs font-bold text-emerald-400 text-center"></div>
+        <button onclick="shiftStatsOffset(1)" class="px-3 py-1.5 rounded-xl bg-slate-800 border border-slate-700 text-xs font-semibold text-slate-200">下一期 →</button>
+      </div>
+
+      <div class="grid grid-cols-3 gap-3">
+        <div class="bg-cardbg rounded-2xl p-3.5 border border-slate-700/80 text-center">
+          <p class="text-[11px] font-semibold text-slate-400">訓練天數</p>
+          <p id="kpiDays" class="text-2xl font-extrabold text-white mt-1">0</p>
+        </div>
+        <div class="bg-cardbg rounded-2xl p-3.5 border border-slate-700/80 text-center">
+          <p class="text-[11px] font-semibold text-slate-400">總累積組數</p>
+          <p id="kpiSets" class="text-2xl font-extrabold text-emerald-400 mt-1">0</p>
+        </div>
+        <div class="bg-cardbg rounded-2xl p-3.5 border border-slate-700/80 text-center">
+          <p class="text-[11px] font-semibold text-slate-400">細項總積分</p>
+          <p id="kpiPoints" class="text-2xl font-extrabold text-amber-400 mt-1">0</p>
+        </div>
+      </div>
+
+      <!-- 解剖人體圖（使用你提供的正/背面解剖圖） -->
+      <section class="bg-cardbg rounded-2xl p-4 border border-slate-700/80 space-y-3">
+        <div class="flex flex-wrap items-center justify-between gap-2">
+          <div>
+            <h3 class="text-sm font-bold text-white">解剖人體圖積分標示</h3>
+            <p class="text-[11px] text-slate-400">主要肌肉 +1、輔助肌肉 +0.5（已內建預覽設計圖，光點不遮擋肌肉位置；數值顯示於側邊標籤）</p>
+          </div>
+          <div class="flex flex-wrap gap-1.5">
+            <button id="previewDemoBtn" onclick="togglePreviewDemo()" class="px-2.5 py-1 rounded-lg bg-amber-500/20 border border-amber-400/40 text-[11px] font-bold text-amber-300">預覽閃爍</button>
+            <button onclick="document.getElementById('frontMapInput').click()" class="px-2.5 py-1 rounded-lg bg-slate-800 border border-slate-600 text-[11px] text-emerald-400">上傳正面圖</button>
+            <button onclick="document.getElementById('backMapInput').click()" class="px-2.5 py-1 rounded-lg bg-slate-800 border border-slate-600 text-[11px] text-emerald-400">上傳背面圖</button>
+          </div>
+        </div>
+        <div class="flex flex-wrap gap-3 text-[11px] text-slate-300">
+          <span class="flex items-center gap-1"><span class="w-2.5 h-2.5 rounded-full bg-red-500"></span>高累積 (≥75%)</span>
+          <span class="flex items-center gap-1"><span class="w-2.5 h-2.5 rounded-full bg-amber-500"></span>中累積 (45-74%)</span>
+          <span class="flex items-center gap-1"><span class="w-2.5 h-2.5 rounded-full bg-emerald-500"></span>一般 (20-44%)</span>
+          <span class="flex items-center gap-1"><span class="w-2.5 h-2.5 rounded-full bg-sky-500"></span>初階 (&lt;20%)</span>
+        </div>
+        <div id="bodyMapContainer" class="grid grid-cols-1 sm:grid-cols-2 gap-3 pt-1"></div>
+      </section>
+
+      <!-- 細項肌群積分排行 -->
+      <section class="bg-cardbg rounded-2xl p-4 border border-slate-700/80 space-y-3">
+        <h3 class="text-sm font-bold text-white">細項肌群累積積分明細</h3>
+        <div id="muscleStatsList" class="space-y-2.5"></div>
+      </section>
+
+      <!-- 各項目統計 -->
+      <section class="bg-cardbg rounded-2xl p-4 border border-slate-700/80 space-y-3">
+        <h3 class="text-sm font-bold text-white">各項目統計</h3>
+        <div id="exerciseStatsList" class="space-y-2.5"></div>
+      </section>
+    </main>
+  </div>
+
+  <!-- ==================== 彈窗：新增 / 編輯項目（PDF 細項肌群清單） ==================== -->
+  <div id="exerciseModal" class="fixed inset-0 z-50 hidden items-center justify-center p-4 bg-black/75 backdrop-blur-sm">
+    <div class="w-full max-w-lg bg-cardbg rounded-3xl border border-slate-700 shadow-2xl overflow-hidden flex flex-col max-h-[92vh]">
+      <div class="px-5 py-4 border-b border-slate-700/80 flex items-center justify-between shrink-0">
+        <h3 id="modalTitle" class="text-base font-bold text-white">編輯健身項目</h3>
+        <button onclick="closeExerciseModal()" class="p-1.5 rounded-full text-slate-400 hover:bg-slate-700">✕</button>
+      </div>
+
+      <div class="p-5 space-y-4 overflow-y-auto flex-1">
+        <!-- PDF 器材快速套用清單 -->
+        <div>
+          <label class="block text-xs font-semibold text-emerald-400 mb-1.5">從 PDF 器材表快速帶入細項肌群（24 項）</label>
+          <select id="pdfPresetSelect" onchange="applyPdfPreset(this.value)" class="w-full bg-slate-900 border border-slate-600 rounded-xl px-3 py-2 text-sm text-slate-200">
+            <option value="">-- 選擇器材自動填入主要/輔助細項肌肉與說明 --</option>
+          </select>
+        </div>
+
+        <div>
+          <label class="block text-xs font-semibold text-slate-400 mb-1.5">項目名稱</label>
+          <input type="text" id="modalExerciseName" placeholder="例如：坐姿推胸機 (Chest Press Machine)" class="w-full bg-slate-900 border border-slate-600 rounded-xl px-3.5 py-2.5 text-white">
+        </div>
+
+        <!-- 自訂細項肌群新增欄 -->
+        <div class="flex gap-2">
+          <input type="text" id="customMuscleInput" placeholder="想新增其他細項肌群？輸入名稱..." class="flex-1 bg-slate-900 border border-slate-600 rounded-xl px-3 py-2 text-xs text-white">
+          <button type="button" onclick="addCustomMuscle()" class="px-3 py-2 rounded-xl bg-cyan-500/20 border border-cyan-400/40 text-cyan-300 text-xs font-bold shrink-0">+ 加入清單</button>
+        </div>
+
+        <div>
+          <label class="block text-xs font-semibold text-rose-400 mb-1.5">主要肌肉（每組積分 +1）</label>
+          <div id="modalPrimaryChips" class="space-y-2"></div>
+        </div>
+
+        <div>
+          <label class="block text-xs font-semibold text-amber-300 mb-1.5">輔助肌肉（每組積分 +0.5）</label>
+          <div id="modalSecondaryChips" class="space-y-2"></div>
+        </div>
+
+        <div>
+          <label class="block text-xs font-semibold text-slate-400 mb-1.5">主圖示（支援 PNG / JPG / GIF）</label>
+          <div class="flex items-center gap-4">
+            <div id="modalImagePreview" class="w-20 h-20 rounded-2xl bg-slate-900 border border-slate-600 flex items-center justify-center overflow-hidden shrink-0"></div>
+            <div class="flex flex-col gap-2 flex-1">
+              <label class="cursor-pointer px-3.5 py-2 rounded-xl bg-slate-800 border border-slate-600 text-xs font-semibold text-center text-emerald-400">
+                上傳圖片 / GIF
+                <input type="file" id="modalImageInput" accept="image/png,image/jpeg,image/gif,image/webp" class="hidden" onchange="handleModalImageSelect(event)">
+              </label>
+              <button type="button" onclick="resetModalImageToDefault()" class="px-3.5 py-2 rounded-xl bg-slate-900 border border-slate-700 text-xs text-slate-400">恢復預設圖示</button>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <div class="px-5 py-4 bg-slate-900/60 border-t border-slate-700/80 flex items-center justify-between gap-3 shrink-0">
+        <button type="button" id="modalDeleteBtn" onclick="deleteCurrentModalExercise()" class="hidden px-3.5 py-2.5 rounded-xl bg-red-500/15 border border-red-500/30 text-red-400 text-sm font-semibold">刪除</button>
+        <div class="flex items-center gap-2 ml-auto">
+          <button type="button" onclick="closeExerciseModal()" class="px-4 py-2.5 rounded-xl bg-slate-800 text-slate-300 text-sm font-semibold">取消</button>
+          <button type="button" onclick="saveExerciseFromModal()" class="px-5 py-2.5 rounded-xl bg-accent hover:bg-accentHover text-slate-950 text-sm font-bold">儲存</button>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- 彈窗：自訂欄位（有氧用） -->
+  <div id="fieldsModal" class="fixed inset-0 z-50 hidden items-center justify-center p-4 bg-black/75 backdrop-blur-sm">
+    <div class="w-full max-w-md bg-cardbg rounded-3xl border border-slate-700 shadow-2xl overflow-hidden flex flex-col max-h-[85vh]">
+      <div class="px-5 py-4 border-b border-slate-700/80 flex items-center justify-between">
+        <div>
+          <h3 class="text-base font-bold text-white">有氧 / 自訂欄位</h3>
+          <p class="text-[11px] text-slate-400">留空則使用「磅數 + 次數一格一格填寫」</p>
+        </div>
+        <button onclick="closeFieldsModal()" class="p-1.5 rounded-full text-slate-400 hover:bg-slate-700">✕</button>
+      </div>
+      <div class="p-5 overflow-y-auto space-y-2.5 flex-1">
+        <div id="fieldsEditorList" class="space-y-2"></div>
+        <button type="button" onclick="addFieldEditorRow()" class="w-full py-2.5 rounded-xl border border-dashed border-emerald-500/50 text-emerald-400 text-xs font-bold">+ 新增欄位</button>
+        <div class="flex gap-2 pt-2">
+          <button type="button" onclick="applyFieldTemplate('strength')" class="px-2.5 py-1.5 rounded-lg bg-slate-800 text-[11px] text-slate-300">重訓（一格一格次數）</button>
+          <button type="button" onclick="applyFieldTemplate('running')" class="px-2.5 py-1.5 rounded-lg bg-slate-800 text-[11px] text-emerald-300">跑步機（5 格）</button>
+        </div>
+      </div>
+      <div class="px-5 py-4 bg-slate-900/60 border-t border-slate-700/80 flex justify-end gap-2">
+        <button type="button" onclick="closeFieldsModal()" class="px-4 py-2.5 rounded-xl bg-slate-800 text-slate-300 text-sm font-semibold">取消</button>
+        <button type="button" onclick="saveFieldsFromModal()" class="px-5 py-2.5 rounded-xl bg-accent text-slate-950 text-sm font-bold">儲存</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- 彈窗：備份 -->
+  <div id="backupModal" class="fixed inset-0 z-50 hidden items-center justify-center p-4 bg-black/75 backdrop-blur-sm">
+    <div class="w-full max-w-md bg-cardbg rounded-3xl border border-slate-700 shadow-2xl overflow-hidden">
+      <div class="px-5 py-4 border-b border-slate-700/80 flex items-center justify-between">
+        <h3 class="text-base font-bold text-white">備份與資料管理</h3>
+        <button onclick="closeBackupModal()" class="p-1.5 rounded-full text-slate-400 hover:bg-slate-700">✕</button>
+      </div>
+      <div class="p-5 space-y-4">
+        <div class="p-4 rounded-2xl bg-slate-900/70 border border-slate-700/80 space-y-2.5">
+          <h4 class="text-sm font-bold text-emerald-400">CSV 表格</h4>
+          <div class="grid grid-cols-2 gap-2.5">
+            <button onclick="exportCSV()" class="py-2.5 rounded-xl bg-emerald-500/15 border border-emerald-500/30 text-emerald-300 text-xs font-bold">匯出 CSV</button>
+            <button onclick="document.getElementById('importCsvInput').click()" class="py-2.5 rounded-xl bg-slate-800 border border-slate-600 text-slate-100 text-xs font-bold">匯入 CSV</button>
+          </div>
+        </div>
+        <div class="p-4 rounded-2xl bg-slate-900/70 border border-slate-700/80 space-y-2.5">
+          <h4 class="text-sm font-bold text-blue-400">JSON 完整備份（含細項肌群與底圖）</h4>
+          <div class="grid grid-cols-2 gap-2.5">
+            <button onclick="exportBackup()" class="py-2.5 rounded-xl bg-blue-500/15 border border-blue-500/30 text-blue-300 text-xs font-bold">匯出 JSON</button>
+            <button onclick="document.getElementById('importFileInput').click()" class="py-2.5 rounded-xl bg-slate-800 border border-slate-600 text-slate-100 text-xs font-bold">匯入 JSON</button>
+          </div>
+        </div>
+      </div>
+      <div class="px-5 py-3.5 bg-slate-900/60 border-t border-slate-700/80 flex justify-end">
+        <button onclick="closeBackupModal()" class="px-5 py-2 rounded-xl bg-slate-800 text-slate-200 text-sm font-semibold">關閉</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- 彈窗：放大檢視 -->
+  <div id="lightboxModal" onclick="closeLightbox()" class="fixed inset-0 z-50 hidden items-center justify-center p-4 bg-black/90">
+    <img id="lightboxImg" class="max-w-full max-h-[85vh] rounded-2xl object-contain shadow-2xl">
+  </div>
+
+  <script>
+    const DB_NAME = 'GymLogDB';
+    const DB_VERSION = 1;
+
+    // 細項肌群分類清單（依 PDF 與正/背面解剖圖整理）
+    let MUSCLE_GROUPS = [
+      { category: '胸部 (Thorax)', items: ['胸大肌', '胸小肌', '前鋸肌'] },
+      { category: '肩膀 (Shoulder)', items: ['三角肌前束', '三角肌中束', '三角肌後束'] },
+      { category: '背部 (Back)', items: ['闊背肌', '斜方肌', '菱形肌', '大圓肌', '小圓肌', '棘下肌'] },
+      { category: '手臂 (Arm)', items: ['肱二頭肌', '肱肌', '肱三頭肌', '前臂肌群'] },
+      { category: '核心 (Abdomen)', items: ['腹直肌', '腹外斜肌', '腹內斜肌', '腹橫肌'] },
+      { category: '臀部 (Glutes)', items: ['臀大肌', '臀中肌', '髂腰肌'] },
+      { category: '大腿前/內側 (Thigh Front)', items: ['股四頭肌', '股直肌', '股外側肌', '股內側肌', '大腿內收肌群'] },
+      { category: '大腿後側 (Hamstrings)', items: ['大腿後側肌群', '股二頭肌', '半腱肌', '半膜肌'] },
+      { category: '小腿 (Leg)', items: ['腓腸肌', '比目魚肌', '脛前肌'] },
+      { category: '其他', items: ['有氧心肺'] }
+    ];
+
+    // 對應正/背面解剖圖（百分比座標）
+    const MUSCLE_COORDS = {
+      // 正面圖 (Body_Front.jpg)
+      '胸大肌': { side: 'front', x: 50, y: 27, short: '胸大' },
+      '胸小肌': { side: 'front', x: 58, y: 24, short: '胸小' },
+      '前鋸肌': { side: 'front', x: 59, y: 31, short: '前鋸' },
+      '三角肌前束': { side: 'front', x: 37, y: 25, short: '前束' },
+      '三角肌中束': { side: 'front', x: 63, y: 25, short: '中束' },
+      '肱二頭肌': { side: 'front', x: 35, y: 34, short: '二頭' },
+      '肱肌': { side: 'front', x: 65, y: 35, short: '肱肌' },
+      '前臂肌群': { side: 'front', x: 31, y: 44, short: '前臂' },
+      '腹直肌': { side: 'front', x: 50, y: 39, short: '腹直' },
+      '腹外斜肌': { side: 'front', x: 42, y: 39, short: '外斜' },
+      '腹內斜肌': { side: 'front', x: 58, y: 41, short: '內斜' },
+      '腹橫肌': { side: 'front', x: 50, y: 44, short: '腹橫' },
+      '髂腰肌': { side: 'front', x: 46, y: 50, short: '髂腰' },
+      '股四頭肌': { side: 'front', x: 42, y: 60, short: '股四' },
+      '股直肌': { side: 'front', x: 43, y: 58, short: '股直' },
+      '股外側肌': { side: 'front', x: 38, y: 62, short: '外側' },
+      '股內側肌': { side: 'front', x: 46, y: 66, short: '內側' },
+      '大腿內收肌群': { side: 'front', x: 54, y: 58, short: '內收' },
+      '脛前肌': { side: 'front', x: 44, y: 78, short: '脛前' },
+      // 背面圖 (Body_Back.jpg)
+      '斜方肌': { side: 'back', x: 50, y: 20, short: '斜方' },
+      '三角肌後束': { side: 'back', x: 35, y: 25, short: '後束' },
+      '棘下肌': { side: 'back', x: 42, y: 27, short: '棘下' },
+      '小圓肌': { side: 'back', x: 58, y: 27, short: '小圓' },
+      '大圓肌': { side: 'back', x: 59, y: 31, short: '大圓' },
+      '菱形肌': { side: 'back', x: 50, y: 28, short: '菱形' },
+      '闊背肌': { side: 'back', x: 43, y: 36, short: '闊背' },
+      '肱三頭肌': { side: 'back', x: 66, y: 33, short: '三頭' },
+      '臀中肌': { side: 'back', x: 40, y: 48, short: '臀中' },
+      '臀大肌': { side: 'back', x: 54, y: 50, short: '臀大' },
+      '大腿後側肌群': { side: 'back', x: 43, y: 62, short: '腿後' },
+      '股二頭肌': { side: 'back', x: 39, y: 64, short: '股二' },
+      '半腱肌': { side: 'back', x: 46, y: 63, short: '半腱' },
+      '半膜肌': { side: 'back', x: 56, y: 65, short: '半膜' },
+      '腓腸肌': { side: 'back', x: 42, y: 75, short: '腓腸' },
+      '比目魚肌': { side: 'back', x: 58, y: 81, short: '比目' }
+    };
+
+    const MUSCLE_CALLOUTS = {
+      // 正面圖側邊文字標註（靠近圖中中文肌群標籤）
+      '胸大肌':       { side: 'front', x: 74, y: 27, align: 'left' },
+      '胸小肌':       { side: 'front', x: 74, y: 30, align: 'left' },
+      '前鋸肌':       { side: 'front', x: 74, y: 33, align: 'left' },
+      '三角肌前束':   { side: 'front', x: 26, y: 20, align: 'right' },
+      '三角肌中束':   { side: 'front', x: 74, y: 20, align: 'left' },
+      '肱二頭肌':     { side: 'front', x: 26, y: 31, align: 'right' },
+      '肱肌':         { side: 'front', x: 26, y: 35, align: 'right' },
+      '前臂肌群':     { side: 'front', x: 26, y: 42, align: 'right' },
+      '腹直肌':       { side: 'front', x: 74, y: 41, align: 'left' },
+      '腹外斜肌':     { side: 'front', x: 74, y: 44, align: 'left' },
+      '腹內斜肌':     { side: 'front', x: 74, y: 47, align: 'left' },
+      '腹橫肌':       { side: 'front', x: 74, y: 50, align: 'left' },
+      '髂腰肌':       { side: 'front', x: 26, y: 54, align: 'right' },
+      '股直肌':       { side: 'front', x: 26, y: 65, align: 'right' },
+      '股外側肌':     { side: 'front', x: 26, y: 68, align: 'right' },
+      '股內側肌':     { side: 'front', x: 26, y: 71, align: 'right' },
+      '股四頭肌':     { side: 'front', x: 26, y: 62, align: 'right' },
+      '大腿內收肌群': { side: 'front', x: 74, y: 65, align: 'left' },
+      '脛前肌':       { side: 'front', x: 26, y: 84, align: 'right' },
+      // 背面圖側邊文字標註
+      '斜方肌':       { side: 'back', x: 27, y: 18, align: 'right' },
+      '三角肌後束':   { side: 'back', x: 27, y: 22, align: 'right' },
+      '小圓肌':       { side: 'back', x: 27, y: 27, align: 'right' },
+      '大圓肌':       { side: 'back', x: 27, y: 31, align: 'right' },
+      '闊背肌':       { side: 'back', x: 27, y: 36, align: 'right' },
+      '菱形肌':       { side: 'back', x: 73, y: 24, align: 'left' },
+      '棘下肌':       { side: 'back', x: 73, y: 28, align: 'left' },
+      '肱三頭肌':     { side: 'back', x: 73, y: 33, align: 'left' },
+      '臀中肌':       { side: 'back', x: 73, y: 51, align: 'left' },
+      '臀大肌':       { side: 'back', x: 73, y: 55, align: 'left' },
+      '大腿後側肌群': { side: 'back', x: 27, y: 66, align: 'right' },
+      '股二頭肌':     { side: 'back', x: 27, y: 70, align: 'right' },
+      '半腱肌':       { side: 'back', x: 27, y: 62, align: 'right' },
+      '半膜肌':       { side: 'back', x: 73, y: 67, align: 'left' },
+      '腓腸肌':       { side: 'back', x: 27, y: 78, align: 'right' },
+      '比目魚肌':     { side: 'back', x: 27, y: 82, align: 'right' }
+    };
+
+    // 依 PDF 整理的 24 項器材庫（細項主要/輔助肌肉）
+    const PDF_EQUIPMENT_PRESETS = [
+      { name: '坐姿推胸機 (Chest Press Machine)', primary: ['胸大肌'], secondary: ['肱三頭肌', '三角肌前束'], tip: '椅背與胸齊平，推至微彎不鎖死，組間休息 60-90 秒。' },
+      { name: '蝴蝶機 (Pec Deck / Chest Fly)', primary: ['胸大肌'], secondary: ['三角肌前束'], tip: '手臂與胸同高，避免過度向後拉扯肩關節。' },
+      { name: '上斜推胸機 (Incline Chest Press)', primary: ['胸大肌'], secondary: ['三角肌前束', '肱三頭肌'], tip: '專注上胸發力，避免拱腰。' },
+      { name: '滑輪下拉機 (Lat Pulldown)', primary: ['闊背肌'], secondary: ['肱二頭肌', '菱形肌', '斜方肌'], tip: '下拉至上胸，不拉到頸後、不大幅後仰。' },
+      { name: '坐姿划船機 (Seated Cable Row)', primary: ['闊背肌', '菱形肌'], secondary: ['肱二頭肌', '三角肌後束', '斜方肌'], tip: '肩胛後收夾緊，軀幹穩定不甩腰。' },
+      { name: '輔助引體向上機 (Assisted Pull-Up)', primary: ['闊背肌'], secondary: ['肱二頭肌', '大圓肌', '斜方肌'], tip: '穩定支撐墊，避免身體擺盪。' },
+      { name: '肩推機 (Shoulder Press)', primary: ['三角肌前束', '三角肌中束'], secondary: ['肱三頭肌', '斜方肌'], tip: '不聳肩、不硬鎖手肘。' },
+      { name: '側平舉機 (Lateral Raise)', primary: ['三角肌中束'], secondary: ['斜方肌'], tip: '中束帶動，輕重量控制下放。' },
+      { name: '反向飛鳥機 (Reverse Pec Deck)', primary: ['三角肌後束'], secondary: ['菱形肌', '斜方肌', '棘下肌'], tip: '後束發力，避免聳肩。' },
+      { name: '二頭彎舉機 (Biceps Curl)', primary: ['肱二頭肌'], secondary: ['肱肌', '前臂肌群'], tip: '手肘固定支撐墊，慢放不晃動。' },
+      { name: '三頭肌下壓 (Triceps Pushdown)', primary: ['肱三頭肌'], secondary: ['腹直肌', '腹橫肌'], tip: '手肘貼近身體兩側，控制回放。' },
+      { name: '牧師椅彎舉機 (Preacher Curl)', primary: ['肱二頭肌', '肱肌'], secondary: ['前臂肌群'], tip: '底部不突然放開重量，保護手肘。' },
+      { name: '腹肌訓練機 (Abdominal Crunch)', primary: ['腹直肌'], secondary: ['腹外斜肌', '腹橫肌'], tip: '胸口往骨盆捲曲，避免雙手硬拉。' },
+      { name: '懸垂抬腿架 (Captain\'s Chair)', primary: ['腹直肌', '髂腰肌'], secondary: ['腹內斜肌', '股直肌'], tip: '控制抬腿，不靠慣性甩動。' },
+      { name: '旋轉腹肌機 (Rotary Torso)', primary: ['腹外斜肌', '腹內斜肌'], secondary: ['腹橫肌'], tip: '小幅度可控旋轉，不強行扭轉腰椎。' },
+      { name: '臀推機 (Hip Thrust)', primary: ['臀大肌'], secondary: ['大腿後側肌群', '股二頭肌'], tip: '頂端收縮不拱腰。' },
+      { name: '臀部後踢機 (Glute Kickback)', primary: ['臀大肌'], secondary: ['股二頭肌', '半腱肌'], tip: '骨盆穩定，不扭轉後踢。' },
+      { name: '臀外展機 (Hip Abduction)', primary: ['臀中肌'], secondary: ['臀大肌'], tip: '背貼靠墊，慢開慢合。' },
+      { name: '臀內收機 (Hip Adduction)', primary: ['大腿內收肌群'], secondary: [], tip: '向內夾穩，避免撞擊。' },
+      { name: '腿推機 (Leg Press)', primary: ['股四頭肌', '臀大肌'], secondary: ['股直肌', '股外側肌', '股內側肌', '大腿後側肌群'], tip: '下背不離墊，膝蓋不鎖死。' },
+      { name: '腿部伸展機 (Leg Extension)', primary: ['股四頭肌'], secondary: ['股直肌', '股外側肌', '股內側肌'], tip: '膝蓋對準旋轉軸，避免快速甩腿。' },
+      { name: '坐姿/臥姿腿彎舉 (Leg Curl)', primary: ['大腿後側肌群'], secondary: ['股二頭肌', '半腱肌', '半膜肌', '腓腸肌'], tip: '骨盆貼穩，控制離心下放。' },
+      { name: '哈克深蹲機 (Hack Squat)', primary: ['股四頭肌', '臀大肌'], secondary: ['大腿後側肌群', '比目魚肌'], tip: '膝蓋與腳尖同向，控制深度。' },
+      { name: '小腿訓練機 (Calf Raise)', primary: ['腓腸肌', '比目魚肌'], secondary: [], tip: '底部停頓不彈震。' }
+    ];
+
+    const DEFAULT_RUNNING_FIELDS = [
+      { key: 'speed', label: '速度', unit: 'km/h', placeholder: '4.6', inputmode: 'decimal' },
+      { key: 'duration', label: '時間', unit: '分', placeholder: '20', inputmode: 'decimal' },
+      { key: 'distance', label: '距離', unit: '公里', placeholder: '1.5', inputmode: 'decimal' },
+      { key: 'incline', label: '斜坡', unit: '度', placeholder: '15', inputmode: 'decimal' },
+      { key: 'heartRate', label: '心率', unit: 'bpm', placeholder: '157', inputmode: 'numeric' }
+    ];
+
+    const DEFAULT_EXERCISES = [
+      { id: 'ex_1', name: '坐姿推胸機 (Chest Press)', emoji: '🛡️', primaryMuscles: ['胸大肌'], secondaryMuscles: ['肱三頭肌', '三角肌前束'], refImages: [], restSeconds: 90, order: 1 },
+      { id: 'ex_2', name: '肩推機 (Shoulder Press)', emoji: '🏋️', primaryMuscles: ['三角肌前束', '三角肌中束'], secondaryMuscles: ['肱三頭肌', '斜方肌'], refImages: [], restSeconds: 90, order: 2 },
+      { id: 'ex_3', name: '蝴蝶機 (PEC Fly)', emoji: '🦋', primaryMuscles: ['胸大肌'], secondaryMuscles: ['三角肌前束'], refImages: [], restSeconds: 60, order: 3 },
+      { id: 'ex_4', name: '腹肌訓練機 (Abdominal Crunch)', emoji: '🔥', primaryMuscles: ['腹直肌'], secondaryMuscles: ['腹外斜肌', '腹橫肌'], refImages: [], restSeconds: 60, order: 4 },
+      { id: 'ex_5', name: '腿推機 (Leg Press)', emoji: '🦵', primaryMuscles: ['股四頭肌', '臀大肌'], secondaryMuscles: ['大腿後側肌群'], refImages: [], restSeconds: 90, order: 5 },
+      { id: 'ex_6', name: '坐姿划船機 (Seated Row)', emoji: '🚣', primaryMuscles: ['闊背肌', '菱形肌'], secondaryMuscles: ['肱二頭肌', '三角肌後束'], refImages: [], restSeconds: 90, order: 6 },
+      { id: 'ex_7', name: '臀內收機 (Hip Adductor)', emoji: '🦿', primaryMuscles: ['大腿內收肌群'], secondaryMuscles: [], refImages: [], restSeconds: 60, order: 7 },
+      { id: 'ex_8', name: '三頭肌下壓 (Triceps Press)', emoji: '💪', primaryMuscles: ['肱三頭肌'], secondaryMuscles: ['腹直肌'], refImages: [], restSeconds: 90, order: 8 },
+      { id: 'ex_9', name: '二頭彎舉機 (Biceps Curl)', emoji: '🦾', primaryMuscles: ['肱二頭肌'], secondaryMuscles: ['肱肌', '前臂肌群'], refImages: [], restSeconds: 60, order: 9 },
+      { id: 'ex_10', name: '旋轉腹肌機 (Rotary Torso)', emoji: '🔄', primaryMuscles: ['腹外斜肌', '腹內斜肌'], secondaryMuscles: ['腹橫肌'], refImages: [], restSeconds: 60, order: 10 },
+      { id: 'ex_11', name: '輔助引體向上機 (Assisted Pull-Up)', emoji: '🧗', primaryMuscles: ['闊背肌'], secondaryMuscles: ['肱二頭肌', '斜方肌'], refImages: [], restSeconds: 90, order: 11 },
+      { id: 'ex_12', name: '臥姿腿彎舉 (Prone Leg Curl)', emoji: '⚡', primaryMuscles: ['大腿後側肌群'], secondaryMuscles: ['股二頭肌', '腓腸肌'], refImages: [], restSeconds: 60, order: 12 },
+      { id: 'ex_13', name: 'Treadmill Running', emoji: '🏃', primaryMuscles: ['有氧心肺'], secondaryMuscles: ['腓腸肌', '比目魚肌'], refImages: [], restSeconds: 60, order: 13, customFields: DEFAULT_RUNNING_FIELDS }
+    ];
+
+    let db = null, exercises = [], logs = [];
+    let currentExerciseId = null, currentDate = getTodayString();
+    let editingExerciseId = null, modalTempImage = null, modalImageChanged = false;
+    let modalPrimary = [], modalSecondary = [];
+    let toastTimer = null, sortableInstance = null, tempCustomFields = [];
+    let statsPeriod = 'week', statsOffset = 0;
+    let timerInterval = null, timerRemaining = 90, timerRunning = false;
+
+    const DEFAULT_FRONT_IMG = 'data:image/jpeg;base64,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';
+    const DEFAULT_BACK_IMG = 'data:image/jpeg;base64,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';
+    function getFrontMapSrc() { return localStorage.getItem('gymlog_body_front') || DEFAULT_FRONT_IMG; }
+    function getBackMapSrc() { return localStorage.getItem('gymlog_body_back') || DEFAULT_BACK_IMG; }
+    function getAllMusclesFlat() { return MUSCLE_GROUPS.flatMap(g => g.items); }
+
+    function getTodayString() {
+      const n = new Date();
+      return `${n.getFullYear()}-${String(n.getMonth()+1).padStart(2,'0')}-${String(n.getDate()).padStart(2,'0')}`;
+    }
+    function formatDateYMD(d) { return `${d.getFullYear()}-${String(d.getMonth()+1).padStart(2,'0')}-${String(d.getDate()).padStart(2,'0')}`; }
+    function escapeHtml(s) { return !s ? '' : String(s).replace(/[&<>"']/g, m => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[m])); }
+    function generateId(p='id') { return `${p}_${Date.now()}_${Math.random().toString(36).slice(2,7)}`; }
+    function showToast(msg, isErr=false) {
+      const el = document.getElementById('toast');
+      el.textContent = msg;
+      el.className = `fixed bottom-8 left-1/2 -translate-x-1/2 z-50 px-5 py-3 rounded-full font-semibold text-sm shadow-2xl whitespace-nowrap toast-enter ${isErr ? 'bg-red-500 text-white' : 'bg-emerald-500 text-slate-950'}`;
+      clearTimeout(toastTimer);
+      toastTimer = setTimeout(() => el.classList.add('hidden'), 2000);
+    }
+    function fileToDataURL(file) {
+      return new Promise((res, rej) => { const r = new FileReader(); r.onload = () => res(r.result); r.onerror = () => rej(r.error); r.readAsDataURL(file); });
+    }
+
+    function openDB() {
+      return new Promise((res, rej) => {
+        const req = indexedDB.open(DB_NAME, DB_VERSION);
+        req.onupgradeneeded = (e) => {
+          const d = e.target.result;
+          if (!d.objectStoreNames.contains('exercises')) d.createObjectStore('exercises', { keyPath: 'id' });
+          if (!d.objectStoreNames.contains('logs')) {
+            const ls = d.createObjectStore('logs', { keyPath: 'id' });
+            ls.createIndex('exerciseId', 'exerciseId', { unique: false });
+            ls.createIndex('date', 'date', { unique: false });
+          }
+        };
+        req.onsuccess = e => res(e.target.result);
+        req.onerror = e => rej(e.target.error);
+      });
+    }
+    function dbGetAll(store) { return new Promise((res,rej)=>{ const r=db.transaction(store,'readonly').objectStore(store).getAll(); r.onsuccess=()=>res(r.result||[]); r.onerror=()=>rej(r.error); }); }
+    function dbPut(store, data) { return new Promise((res,rej)=>{ const r=db.transaction(store,'readwrite').objectStore(store).put(data); r.onsuccess=()=>res(data); r.onerror=()=>rej(r.error); }); }
+    function dbDelete(store, key) { return new Promise((res,rej)=>{ const r=db.transaction(store,'readwrite').objectStore(store).delete(key); r.onsuccess=()=>res(); r.onerror=()=>rej(r.error); }); }
+    function dbClear(store) { return new Promise((res,rej)=>{ const r=db.transaction(store,'readwrite').objectStore(store).clear(); r.onsuccess=()=>res(); r.onerror=()=>rej(r.error); }); }
+
+    function hasCustomFields(ex) { return ex && Array.isArray(ex.customFields) && ex.customFields.length > 0; }
+    function getPrimaryMuscles(ex) { return ex ? (Array.isArray(ex.primaryMuscles) ? ex.primaryMuscles : (Array.isArray(ex.muscles) ? ex.muscles : [])) : []; }
+    function getSecondaryMuscles(ex) { return ex && Array.isArray(ex.secondaryMuscles) ? ex.secondaryMuscles : []; }
+    function getSetRepsArray(s) {
+      if (Array.isArray(s.repsList) && s.repsList.length > 0) return s.repsList;
+      if (s.reps) {
+        const parts = String(s.reps).split(/[,、\s/]+/).map(x => x.trim()).filter(Boolean);
+        if (parts.length > 0) return parts;
+      }
+      return [''];
+    }
+
+    async function initApp() {
+      db = await openDB();
+      // 還原使用者自訂新增的細項肌群
+      const savedCustom = JSON.parse(localStorage.getItem('gymlog_custom_muscles') || '[]');
+      if (savedCustom.length) MUSCLE_GROUPS.push({ category: '自訂細項', items: savedCustom });
+
+      exercises = await dbGetAll('exercises');
+      logs = await dbGetAll('logs');
+
+      if (exercises.length === 0) {
+        for (const ex of DEFAULT_EXERCISES) await dbPut('exercises', ex);
+        exercises = DEFAULT_EXERCISES.map(e => ({ ...e }));
+      }
+      exercises.sort((a,b) => (a.order||999) - (b.order||999));
+
+      const sel = document.getElementById('pdfPresetSelect');
+      sel.innerHTML = '<option value="">-- 選擇器材自動填入主要/輔助細項肌肉與說明 --</option>' +
+        PDF_EQUIPMENT_PRESETS.map((p, idx) => `<option value="${idx}">${escapeHtml(p.name)}（主:${p.primary.join('/')}）</option>`).join('');
+
+      renderHomeGrid();
+    }
+
+    // 上傳並記憶正/背面人體解剖圖
+    document.getElementById('frontMapInput').addEventListener('change', async (e) => {
+      const f = e.target.files[0]; e.target.value = ''; if (!f) return;
+      localStorage.setItem('gymlog_body_front', await fileToDataURL(f));
+      renderStatsView(); showToast('正面解剖圖已更新');
+    });
+    document.getElementById('backMapInput').addEventListener('change', async (e) => {
+      const f = e.target.files[0]; e.target.value = ''; if (!f) return;
+      localStorage.setItem('gymlog_body_back', await fileToDataURL(f));
+      renderStatsView(); showToast('背面解剖圖已更新');
+    });
+
+    function heatColor(val, max) {
+      if (!val || max <= 0) return '#334155';
+      const r = val / max;
+      if (r >= 0.75) return '#ef4444';
+      if (r >= 0.45) return '#f59e0b';
+      if (r >= 0.2) return '#10b981';
+      return '#0ea5e9';
+    }
+
+    // 在正/背面解剖圖上疊加動態閃爍光點、指示線與肌群旁 +X 統計徽章
+    function getPulseClass(val, maxVal) {
+      const r = maxVal > 0 ? val / maxVal : 0;
+      if (r >= 0.75) return 'pulse-high';
+      if (r >= 0.45) return 'pulse-mid';
+      return 'pulse-low';
+    }
+    function getCalloutClass(val, maxVal) {
+      const r = maxVal > 0 ? val / maxVal : 0;
+      if (r >= 0.75) return 'callout-high';
+      if (r >= 0.45) return 'callout-mid';
+      return 'callout-low';
+    }
+
+    function buildDesignedSvgAnatomy(side) {
+      if (side === 'front') {
+        return `
+          <svg viewBox="0 0 220 305" class="w-full h-full select-none pointer-events-none" xmlns="http://www.w3.org/2000/svg">
+            <defs>
+              <radialGradient id="bodyGlowF" cx="50%" cy="35%" r="55%">
+                <stop offset="0%" stop-color="#1e293b" stop-opacity="0.95"/>
+                <stop offset="100%" stop-color="#0b1220" stop-opacity="1"/>
+              </radialGradient>
+              <linearGradient id="muscleToneF" x1="0" y1="0" x2="0" y2="1">
+                <stop offset="0%" stop-color="#334155"/>
+                <stop offset="100%" stop-color="#1f2937"/>
+              </linearGradient>
+            </defs>
+            <rect width="220" height="305" fill="url(#bodyGlowF)"/>
+            <!-- 輪廓與骨骼基準線 -->
+            <g stroke="#475569" stroke-width="1.2" fill="url(#muscleToneF)" stroke-linejoin="round">
+              <!-- 頭部與頸部 -->
+              <ellipse cx="110" cy="30" rx="14" ry="18" fill="#3b495e"/>
+              <path d="M101 46 L119 46 L122 57 L98 57 Z" fill="#334155"/>
+              <!-- 左/右三角肌 -->
+              <path d="M84 58 Q68 62 67 80 Q76 86 85 78 Z"/>
+              <path d="M136 58 Q152 62 153 80 Q144 86 135 78 Z"/>
+              <!-- 胸大肌 -->
+              <path d="M85 60 Q110 56 110 78 Q108 92 86 88 Q82 74 85 60 Z"/>
+              <path d="M135 60 Q110 56 110 78 Q112 92 134 88 Q138 74 135 60 Z"/>
+              <!-- 左/右上臂二頭肌 -->
+              <path d="M68 81 Q61 98 63 116 L76 116 Q80 98 78 81 Z"/>
+              <path d="M152 81 Q159 98 157 116 L144 116 Q140 98 142 81 Z"/>
+              <!-- 左/右前臂 -->
+              <path d="M63 118 Q54 138 51 157 L61 159 Q68 140 75 118 Z"/>
+              <path d="M157 118 Q166 138 169 157 L159 159 Q152 140 145 118 Z"/>
+              <!-- 手掌 -->
+              <ellipse cx="54" cy="167" rx="6" ry="9" fill="#2b374a"/>
+              <ellipse cx="166" cy="167" rx="6" ry="9" fill="#2b374a"/>
+              <!-- 腹部與腹外斜肌 -->
+              <path d="M86 89 L134 89 L130 140 Q110 149 90 140 Z"/>
+              <!-- 骨盆 -->
+              <path d="M88 140 Q110 156 132 140 L136 158 Q110 172 84 158 Z"/>
+              <!-- 左/右大腿股四頭肌 -->
+              <path d="M85 160 Q79 194 84 226 L104 226 Q109 192 106 164 Z"/>
+              <path d="M135 160 Q141 194 136 226 L116 226 Q111 192 114 164 Z"/>
+              <!-- 膝蓋 -->
+              <ellipse cx="94" cy="231" rx="8" ry="6" fill="#475569"/>
+              <ellipse cx="126" cy="231" rx="8" ry="6" fill="#475569"/>
+              <!-- 左/右小腿脛前肌 -->
+              <path d="M86 238 Q81 262 88 286 L99 286 Q104 260 101 238 Z"/>
+              <path d="M134 238 Q139 262 132 286 L121 286 Q116 260 119 238 Z"/>
+              <!-- 腳掌 -->
+              <ellipse cx="91" cy="291" rx="10" ry="5" fill="#2b374a"/>
+              <ellipse cx="129" cy="291" rx="10" ry="5" fill="#2b374a"/>
+            </g>
+            <!-- 腹直肌六塊線條細節 -->
+            <g stroke="#64748b" stroke-width="0.9" opacity="0.65" fill="none">
+              <line x1="110" y1="60" x2="110" y2="145"/>
+              <line x1="94" y1="102" x2="126" y2="102"/>
+              <line x1="94" y1="115" x2="126" y2="115"/>
+              <line x1="95" y1="128" x2="125" y2="128"/>
+            </g>
+          </svg>`;
+      }
+      return `
+        <svg viewBox="0 0 220 305" class="w-full h-full select-none pointer-events-none" xmlns="http://www.w3.org/2000/svg">
+          <defs>
+            <radialGradient id="bodyGlowB" cx="50%" cy="35%" r="55%">
+              <stop offset="0%" stop-color="#1e293b" stop-opacity="0.95"/>
+              <stop offset="100%" stop-color="#0b1220" stop-opacity="1"/>
+            </radialGradient>
+            <linearGradient id="muscleToneB" x1="0" y1="0" x2="0" y2="1">
+              <stop offset="0%" stop-color="#334155"/>
+              <stop offset="100%" stop-color="#1f2937"/>
+            </linearGradient>
+          </defs>
+          <rect width="220" height="305" fill="url(#bodyGlowB)"/>
+          <g stroke="#475569" stroke-width="1.2" fill="url(#muscleToneB)" stroke-linejoin="round">
+            <!-- 後腦與頸 -->
+            <ellipse cx="110" cy="30" rx="14" ry="18" fill="#3b495e"/>
+            <path d="M101 46 L119 46 L124 58 L96 58 Z"/>
+            <!-- 斜方肌菱形輪廓 -->
+            <path d="M96 58 L110 52 L124 58 L138 66 L110 100 L82 66 Z" fill="#3b495e"/>
+            <!-- 三角肌後束 -->
+            <path d="M84 58 Q68 62 67 80 Q76 86 85 78 Z"/>
+            <path d="M136 58 Q152 62 153 80 Q144 86 135 78 Z"/>
+            <!-- 闊背肌 -->
+            <path d="M83 78 L110 98 L108 136 L90 134 Q78 106 83 78 Z"/>
+            <path d="M137 78 L110 98 L112 136 L130 134 Q142 106 137 78 Z"/>
+            <!-- 肱三頭肌 -->
+            <path d="M68 81 Q61 98 63 116 L76 116 Q80 98 78 81 Z"/>
+            <path d="M152 81 Q159 98 157 116 L144 116 Q140 98 142 81 Z"/>
+            <!-- 前臂 -->
+            <path d="M63 118 Q54 138 51 157 L61 159 Q68 140 75 118 Z"/>
+            <path d="M157 118 Q166 138 169 157 L159 159 Q152 140 145 118 Z"/>
+            <ellipse cx="54" cy="167" rx="6" ry="9" fill="#2b374a"/>
+            <ellipse cx="166" cy="167" rx="6" ry="9" fill="#2b374a"/>
+            <!-- 臀大肌與臀中肌 -->
+            <path d="M86 136 Q110 130 110 154 Q110 170 88 164 Q80 152 86 136 Z" fill="#3b495e"/>
+            <path d="M134 136 Q110 130 110 154 Q110 170 132 164 Q140 152 134 136 Z" fill="#3b495e"/>
+            <!-- 大腿後側（腿後腱/股二頭肌） -->
+            <path d="M86 164 Q80 198 85 227 L104 227 Q108 196 106 166 Z"/>
+            <path d="M134 164 Q140 198 135 227 L116 227 Q112 196 114 166 Z"/>
+            <!-- 小腿腓腸肌與比目魚肌 -->
+            <path d="M86 232 Q79 258 88 286 L99 286 Q105 256 101 232 Z"/>
+            <path d="M134 232 Q141 258 132 286 L121 286 Q115 256 119 232 Z"/>
+            <ellipse cx="91" cy="291" rx="9" ry="5" fill="#2b374a"/>
+            <ellipse cx="129" cy="291" rx="9" ry="5" fill="#2b374a"/>
+          </g>
+          <g stroke="#64748b" stroke-width="0.9" opacity="0.65" fill="none">
+            <line x1="110" y1="54" x2="110" y2="155"/>
+            <line x1="88" y1="150" x2="108" y2="146"/>
+            <line x1="132" y1="150" x2="112" y2="146"/>
+          </g>
+        </svg>`;
+    }
+
+    const DEMO_PREVIEW_POINTS = {
+      '胸大肌': 12,
+      '三角肌前束': 6.5,
+      '腹直肌': 8.5,
+      '股四頭肌': 14.5,
+      '脛前肌': 2,
+      '斜方肌': 6,
+      '闊背肌': 11.5,
+      '肱三頭肌': 9,
+      '臀大肌': 10.5,
+      '股二頭肌': 7,
+      '腓腸肌': 4.5
+    };
+    let previewDemoEnabled = false;
+    let mapAnimationEnabled = true;
+
+    function togglePreviewDemo() {
+      previewDemoEnabled = !previewDemoEnabled;
+      const btn = document.getElementById('previewDemoBtn');
+      if (btn) {
+        btn.textContent = previewDemoEnabled ? '關閉預覽' : '預覽閃爍';
+        btn.className = previewDemoEnabled
+          ? 'px-2.5 py-1 rounded-lg bg-amber-400 text-slate-950 text-[11px] font-bold'
+          : 'px-2.5 py-1 rounded-lg bg-amber-500/20 border border-amber-400/40 text-[11px] font-bold text-amber-300';
+      }
+      renderStatsView();
+    }
+
+    function buildAnnotatedMapHTML(side, label, pointsMap, maxVal, compact=false) {
+      const customSrc = side === 'front' ? getFrontMapSrc() : getBackMapSrc();
+      const activePoints = (!compact && previewDemoEnabled && Object.keys(pointsMap).length === 0) ? DEMO_PREVIEW_POINTS : pointsMap;
+      const effMax = Math.max(...Object.values(activePoints), maxVal || 1);
+
+      const activeEntries = Object.entries(MUSCLE_COORDS)
+        .filter(([m, coord]) => coord.side === side && (activePoints[m] || 0) > 0);
+
+      const dots = activeEntries.map(([m, coord]) => {
+        const val = activePoints[m];
+        const bg = compact ? (val >= 1 ? '#ef4444' : '#f59e0b') : heatColor(val, effMax);
+        const pulseCls = compact ? '' : getPulseClass(val, effMax);
+        const animStyle = mapAnimationEnabled ? 'animation-play-state:running;' : 'animation-play-state:paused;';
+        const size = compact ? 'width:10px;height:10px;' : 'width:13px;height:13px;border:1.5px solid rgba(255,255,255,0.85);';
+        return `<div class="muscle-dot ${pulseCls}" title="${escapeHtml(m)}: +${val}" style="left:${coord.x}%;top:${coord.y}%;background:${bg};${size}${animStyle}"></div>`;
+      }).join('');
+
+      const lines = compact ? '' : activeEntries.map(([m, coord]) => {
+        const call = MUSCLE_CALLOUTS[m];
+        if (!call) return '';
+        const stroke = heatColor(activePoints[m], effMax);
+        return `<line x1="${coord.x}" y1="${coord.y}" x2="${call.x}" y2="${call.y}" stroke="${stroke}" stroke-width="0.9" stroke-dasharray="2,1.5" opacity="0.95"/>`;
+      }).join('');
+
+      const callouts = compact ? '' : activeEntries.map(([m, coord]) => {
+        const call = MUSCLE_CALLOUTS[m];
+        if (!call) return '';
+        const val = activePoints[m];
+        const valStr = `+${val.toFixed(1).replace(/\.0$/,'')}`;
+        const cls = getCalloutClass(val, effMax);
+        const animStyle = mapAnimationEnabled ? 'animation-play-state:running;' : 'animation-play-state:paused;';
+        const posStyle = call.align === 'right'
+          ? `right:${100 - call.x}%;top:${call.y}%;`
+          : `left:${call.x}%;top:${call.y}%;`;
+        return `<div class="muscle-callout ${cls}" style="${posStyle}${animStyle}"><span>${escapeHtml(m)}</span><span class="px-1 rounded bg-black/40">${valStr}</span></div>`;
+      }).join('');
+
+      const toggleFlashBtn = compact ? '' : `
+        <button onclick="toggleMapAnimation(this)" class="px-2 py-0.5 rounded bg-slate-800 border border-slate-600 text-[10px] text-emerald-300 font-semibold">${mapAnimationEnabled ? '閃爍：開' : '閃爍：關'}</button>
+      `;
+
+      const baseVisual = customSrc
+        ? `<img src="${customSrc}" class="w-full h-full object-cover select-none pointer-events-none">`
+        : buildDesignedSvgAnatomy(side);
+
+      return `
+        <div class="bg-slate-950/95 rounded-2xl p-2.5 border border-slate-700/80 shadow-xl">
+          <div class="flex items-center justify-between mb-1.5 px-0.5">
+            <span class="text-[11px] font-bold text-slate-200">${label}</span>
+            ${toggleFlashBtn}
+          </div>
+          <div class="body-map-stage relative w-full overflow-hidden rounded-xl bg-[#0f172a] aspect-[348/566] border border-slate-700/60">
+            ${baseVisual}
+            <svg viewBox="0 0 100 100" preserveAspectRatio="none" class="absolute inset-0 w-full h-full pointer-events-none z-10">${lines}</svg>
+            ${dots}
+            ${callouts}
+          </div>
+        </div>
+      `;
+    }
+
+    function toggleMapAnimation(btn) {
+      mapAnimationEnabled = !mapAnimationEnabled;
+      document.querySelectorAll('.body-map-stage .muscle-dot, .body-map-stage .muscle-callout').forEach(el => {
+        el.style.animationPlayState = mapAnimationEnabled ? 'running' : 'paused';
+      });
+      document.querySelectorAll('[onclick="toggleMapAnimation(this)"]').forEach(b => {
+        b.textContent = mapAnimationEnabled ? '閃爍：開' : '閃爍：關';
+      });
+    }
+
+    function getLatestSummary(exerciseId) {
+      const ex = exercises.find(e => e.id === exerciseId);
+      const exLogs = logs.filter(l => l.exerciseId === exerciseId);
+      if (!exLogs.length) return '尚無紀錄';
+      exLogs.sort((a,b) => b.date !== a.date ? b.date.localeCompare(a.date) : (b.createdAt||0)-(a.createdAt||0));
+      const l = exLogs[0];
+      const sd = l.date.slice(5).replace('-','/');
+      if (hasCustomFields(ex)) {
+        const f = ex.customFields[0];
+        const v = l.customValues ? l.customValues[f.key] : '';
+        return v ? `${sd} • ${f.label} ${v}${f.unit||''}` : sd;
+      }
+      const repsTxt = getSetRepsArray(l).filter(Boolean).join('·');
+      return `${sd}${l.weight ? ` • ${l.weight}lbs` : ''}${repsTxt ? ` (${repsTxt})` : ''}`;
+    }
+
+    function renderHomeGrid() {
+      const grid = document.getElementById('exerciseGrid');
+      document.getElementById('exerciseCount').textContent = exercises.length;
+      grid.innerHTML = exercises.map(ex => {
+        const media = ex.customImage
+          ? `<img src="${ex.customImage}" class="w-full h-full object-cover pointer-events-none">`
+          : `<span class="text-5xl select-none pointer-events-none">${ex.emoji||'🏋️'}</span>`;
+        return `
+          <div data-id="${ex.id}" onclick="openDetailView('${ex.id}')" class="tap-card relative bg-cardbg rounded-2xl border border-slate-700/80 overflow-hidden shadow-md flex flex-col cursor-pointer hover:border-emerald-500/50">
+            <div onclick="event.stopPropagation()" class="drag-handle absolute top-2 left-2 z-10 w-8 h-8 rounded-full bg-slate-900/75 border border-slate-600/80 flex items-center justify-center text-slate-300 cursor-grab">⋮⋮</div>
+            <button onclick="event.stopPropagation(); openExerciseModal('${ex.id}')" class="absolute top-2 right-2 z-10 w-8 h-8 rounded-full bg-slate-900/75 border border-slate-600/80 flex items-center justify-center text-slate-300 hover:text-emerald-400">✎</button>
+            <div class="w-full aspect-square bg-slate-900/70 flex items-center justify-center overflow-hidden">${media}</div>
+            <div class="p-3 flex-1 flex flex-col justify-between gap-1">
+              <h3 class="text-sm font-bold text-white line-clamp-2">${escapeHtml(ex.name)}</h3>
+              <p class="text-[11px] text-emerald-400/90 truncate">${escapeHtml(getLatestSummary(ex.id))}</p>
+            </div>
+          </div>
+        `;
+      }).join('');
+      if (sortableInstance) sortableInstance.destroy();
+      sortableInstance = new Sortable(grid, {
+        handle: '.drag-handle', animation: 180, ghostClass: 'sortable-ghost',
+        onEnd: async () => {
+          const ids = Array.from(grid.children).map(el => el.getAttribute('data-id'));
+          const map = new Map(exercises.map(e => [e.id, e]));
+          exercises = ids.map((id, i) => { const e = map.get(id); e.order = i+1; dbPut('exercises', e); return e; }).filter(Boolean);
+          showToast('順序已儲存');
+        }
+      });
+    }
+
+    function goHome() {
+      stopRestTimer(); currentExerciseId = null;
+      document.getElementById('detailView').classList.add('hidden');
+      document.getElementById('statsView').classList.add('hidden');
+      document.getElementById('homeView').classList.remove('hidden');
+      renderHomeGrid();
+    }
+    function openDetailView(id) {
+      stopRestTimer(); currentExerciseId = id; currentDate = getTodayString();
+      document.getElementById('workoutDateInput').value = currentDate;
+      document.getElementById('homeView').classList.add('hidden');
+      document.getElementById('statsView').classList.add('hidden');
+      document.getElementById('detailView').classList.remove('hidden');
+      const ex = exercises.find(e => e.id === id);
+      timerRemaining = ex?.restSeconds || 90;
+      document.getElementById('restSecondsInput').value = timerRemaining;
+      renderTimerDisplay(); renderDetailView();
+      window.scrollTo({ top: 0, behavior: 'instant' });
+    }
+    function openStatsView() {
+      stopRestTimer();
+      document.getElementById('homeView').classList.add('hidden');
+      document.getElementById('detailView').classList.add('hidden');
+      document.getElementById('statsView').classList.remove('hidden');
+      renderStatsView(); window.scrollTo({ top: 0, behavior: 'instant' });
+    }
+
+    // ==================== 倒數計時器 ====================
+    function formatMMSS(sec) { return `${String(Math.floor(Math.max(0,sec)/60)).padStart(2,'0')}:${String(Math.max(0,sec)%60).padStart(2,'0')}`; }
+    function renderTimerDisplay() {
+      document.getElementById('timerDisplay').textContent = formatMMSS(timerRemaining);
+      document.getElementById('timerToggleBtn').textContent = timerRunning ? '暫停' : '開始';
+    }
+    function playBeep() {
+      try { const ctx=new(window.AudioContext||window.webkitAudioContext)(); const o=ctx.createOscillator(); o.frequency.value=880; o.connect(ctx.destination); o.start(); setTimeout(()=>{o.stop();ctx.close();},450); } catch {}
+      if (navigator.vibrate) navigator.vibrate([300,150,300]);
+    }
+    function toggleRestTimer() {
+      if (timerRunning) { stopRestTimer(); return; }
+      if (timerRemaining <= 0) timerRemaining = parseInt(document.getElementById('restSecondsInput').value,10) || 90;
+      timerRunning = true; renderTimerDisplay();
+      timerInterval = setInterval(() => {
+        timerRemaining--; renderTimerDisplay();
+        if (timerRemaining <= 0) { stopRestTimer(); playBeep(); showToast('休息時間到！'); }
+      }, 1000);
+    }
+    function stopRestTimer() { timerRunning = false; if (timerInterval) { clearInterval(timerInterval); timerInterval = null; } renderTimerDisplay(); }
+    function resetRestTimer() { stopRestTimer(); timerRemaining = parseInt(document.getElementById('restSecondsInput').value,10) || 90; renderTimerDisplay(); }
+    function setQuickRest(sec) { document.getElementById('restSecondsInput').value = sec; updateRestSecondsConfig(); }
+    async function updateRestSecondsConfig() {
+      const sec = Math.max(5, parseInt(document.getElementById('restSecondsInput').value,10) || 90);
+      document.getElementById('restSecondsInput').value = sec;
+      stopRestTimer(); timerRemaining = sec; renderTimerDisplay();
+      const ex = exercises.find(e => e.id === currentExerciseId);
+      if (ex) { ex.restSeconds = sec; await dbPut('exercises', ex); }
+    }
+
+    // ==================== 參考圖示 ====================
+    function renderRefImages(ex) {
+      const grid = document.getElementById('refImagesGrid');
+      const imgs = ex.refImages || [];
+      grid.innerHTML = imgs.length ? imgs.map((src,i)=>`
+        <div class="relative w-24 h-24 rounded-xl overflow-hidden border border-slate-700 shrink-0 bg-slate-900">
+          <img src="${src}" onclick="openLightbox('${src}')" class="w-full h-full object-cover cursor-pointer">
+          <button onclick="removeRefImage(${i})" class="absolute top-1 right-1 w-5 h-5 rounded-full bg-black/75 text-red-400 text-[10px] font-bold">✕</button>
+        </div>`).join('') : `<div class="text-xs text-slate-500 py-3">尚未新增發力/錯誤動作圖示</div>`;
+    }
+    document.getElementById('refImageInput').addEventListener('change', async (e) => {
+      const files = Array.from(e.target.files || []); e.target.value = '';
+      const ex = exercises.find(x => x.id === currentExerciseId); if (!ex || !files.length) return;
+      ex.refImages = ex.refImages || [];
+      for (const f of files) ex.refImages.push(await fileToDataURL(f));
+      await dbPut('exercises', ex); renderRefImages(ex); showToast(`已新增 ${files.length} 張參考圖示`);
+    });
+    async function removeRefImage(idx) {
+      const ex = exercises.find(x => x.id === currentExerciseId); if (!ex) return;
+      ex.refImages.splice(idx, 1); await dbPut('exercises', ex); renderRefImages(ex);
+    }
+    function openLightbox(src) { document.getElementById('lightboxImg').src=src; const m=document.getElementById('lightboxModal'); m.classList.remove('hidden'); m.classList.add('flex'); }
+    function closeLightbox() { const m=document.getElementById('lightboxModal'); m.classList.add('hidden'); m.classList.remove('flex'); }
+
+    // ==================== 內頁渲染 ====================
+    function renderDetailView() {
+      const ex = exercises.find(e => e.id === currentExerciseId); if (!ex) return goHome();
+      document.getElementById('detailTitle').textContent = ex.name;
+      document.getElementById('detailImageContainer').innerHTML = ex.customImage
+        ? `<img src="${ex.customImage}" class="max-w-full max-h-full rounded-xl object-contain">`
+        : `<span class="text-7xl select-none">${ex.emoji||'🏋️'}</span>`;
+
+      const pri = getPrimaryMuscles(ex), sec = getSecondaryMuscles(ex);
+      const tags = [
+        ...pri.map(m => `<span class="px-2.5 py-1 rounded-full bg-rose-500/20 border border-rose-400/40 text-rose-200 text-[11px] font-bold">主 ${escapeHtml(m)} +1</span>`),
+        ...sec.map(m => `<span class="px-2.5 py-1 rounded-full bg-amber-500/15 border border-amber-400/35 text-amber-200 text-[11px] font-semibold">輔 ${escapeHtml(m)} +0.5</span>`)
+      ];
+      document.getElementById('detailMuscleTags').innerHTML = tags.length ? tags.join('') : `<span class="text-xs text-slate-400">尚未設定細項肌群，點右上角套用 PDF</span>`;
+
+      // 內頁迷你解剖圖（紅點=主要，橘點=輔助）
+      const miniMap = {};
+      pri.forEach(m => miniMap[m] = 1);
+      sec.forEach(m => { if (!miniMap[m]) miniMap[m] = 0.5; });
+      document.getElementById('detailMiniBodyMap').innerHTML =
+        buildAnnotatedMapHTML('front', '正面（紅=主 / 橘=輔）', miniMap, 1, true) +
+        buildAnnotatedMapHTML('back', '背面（紅=主 / 橘=輔）', miniMap, 1, true);
+
+      renderRefImages(ex);
+      document.getElementById('exerciseDescInput').value = ex.description || '';
+      document.getElementById('addSetBtnText').textContent = hasCustomFields(ex) ? `＋ 新增一組（複製「${ex.customFields[0].label}」）` : '＋ 新增一組（複製磅數）';
+      renderLastWorkoutBanner(); renderSetsList(); renderHistoryList();
+    }
+
+    async function saveExerciseDescription() {
+      const ex = exercises.find(e => e.id === currentExerciseId); if (!ex) return;
+      ex.description = document.getElementById('exerciseDescInput').value;
+      await dbPut('exercises', ex); document.getElementById('descSaveStatus').textContent = '✓ 已儲存'; showToast('說明已儲存');
+    }
+    function setTodayDate() { currentDate = getTodayString(); document.getElementById('workoutDateInput').value = currentDate; renderDetailView(); }
+    function onDateChange() { const v=document.getElementById('workoutDateInput').value; if(v){currentDate=v;renderDetailView();} }
+
+    function formatSetSummary(ex, s) {
+      if (hasCustomFields(ex)) {
+        const cf = s.customValues || {};
+        return ex.customFields.map(f => cf[f.key] ? `${f.label} ${cf[f.key]}${f.unit||''}` : '').filter(Boolean).join(' • ') || '未填寫';
+      }
+      const reps = getSetRepsArray(s).filter(Boolean).join(', ');
+      return `${s.weight ? s.weight+' lbs' : '- lbs'}${reps ? ` • 次數: [${reps}]` : ''}${s.note ? ` (${s.note})` : ''}`;
+    }
+    function renderLastWorkoutBanner() {
+      const ex = exercises.find(e => e.id === currentExerciseId);
+      const banner = document.getElementById('lastWorkoutBanner');
+      const prev = logs.filter(l => l.exerciseId === currentExerciseId && l.date < currentDate);
+      if (!prev.length) { banner.classList.add('hidden'); return; }
+      const d = [...new Set(prev.map(l=>l.date))].sort((a,b)=>b.localeCompare(a))[0];
+      const sets = prev.filter(l=>l.date===d).sort((a,b)=>(a.createdAt||0)-(b.createdAt||0));
+      document.getElementById('lastWorkoutTitle').textContent = `上次訓練參考（${d}）`;
+      document.getElementById('lastWorkoutSummary').innerHTML = sets.map((s,i)=>`<div class="text-xs">#${i+1} ${escapeHtml(formatSetSummary(ex,s))}</div>`).join('');
+      banner.classList.remove('hidden');
+    }
+    function renderSetsList() {
+      const ex = exercises.find(e => e.id === currentExerciseId);
+      const c = document.getElementById('setsContainer');
+      const daySets = logs.filter(l=>l.exerciseId===currentExerciseId && l.date===currentDate).sort((a,b)=>(a.createdAt||0)-(b.createdAt||0));
+      document.getElementById('setsCountBadge').textContent = `${daySets.length} 組`;
+      if (!daySets.length) { c.innerHTML = `<div class="bg-cardbg/60 border border-dashed border-slate-700 rounded-2xl py-8 text-center text-slate-400 text-sm">尚無紀錄，點擊下方新增一組</div>`; return; }
+
+      if (hasCustomFields(ex)) {
+        c.innerHTML = daySets.map((s,idx)=>{
+          const cf = s.customValues || {};
+          return `<div class="bg-cardbg rounded-2xl p-4 border border-slate-700/80 space-y-3">
+            <div class="flex justify-between"><span class="px-2.5 py-1 rounded-lg bg-emerald-500/15 text-emerald-400 font-bold text-xs">第 ${idx+1} 組</span><button onclick="deleteSet('${s.id}')" class="text-xs text-red-400">刪除</button></div>
+            <div class="grid grid-cols-2 gap-3">${ex.customFields.map(f=>`<div><label class="block text-[11px] text-slate-400 mb-1">${escapeHtml(f.label)} ${f.unit?`(${escapeHtml(f.unit)})`:''}</label><input type="text" inputmode="${f.inputmode||'decimal'}" value="${escapeHtml(cf[f.key]||'')}" onchange="updateCustomSetField('${s.id}','${f.key}',this.value)" class="w-full bg-slate-900 border border-slate-600 rounded-xl px-3 py-2 text-white font-semibold"></div>`).join('')}</div>
+          </div>`;
+        }).join(''); return;
+      }
+
+      c.innerHTML = daySets.map((s,idx)=>{
+        const repsArr = getSetRepsArray(s);
+        return `<div class="bg-cardbg rounded-2xl p-4 border border-slate-700/80 space-y-3">
+          <div class="flex justify-between"><span class="px-2.5 py-1 rounded-lg bg-emerald-500/15 text-emerald-400 font-bold text-xs">第 ${idx+1} 組</span><button onclick="deleteSet('${s.id}')" class="text-xs text-red-400">刪除</button></div>
+          <div><label class="block text-[11px] text-slate-400 mb-1">重量 / 強度 (lbs)</label><input type="text" inputmode="decimal" value="${escapeHtml(s.weight||'')}" onchange="updateSetField('${s.id}','weight',this.value)" class="w-full bg-slate-900 border border-slate-600 rounded-xl px-3 py-2.5 text-white font-bold"></div>
+          <div>
+            <div class="flex justify-between mb-1.5"><label class="text-[11px] text-slate-400">次數（一格一格填寫）</label><div class="flex gap-1.5"><button onclick="addRepCell('${s.id}')" class="px-2 py-0.5 rounded-lg bg-emerald-500/20 text-emerald-300 text-xs font-bold">+ 格</button><button onclick="removeRepCell('${s.id}')" class="px-2 py-0.5 rounded-lg bg-slate-800 text-slate-300 text-xs font-bold">- 格</button></div></div>
+            <div class="flex flex-wrap gap-2">${repsArr.map((r,ri)=>`<input type="text" inputmode="numeric" value="${escapeHtml(r)}" onchange="updateRepCell('${s.id}',${ri},this.value)" placeholder="#${ri+1}" class="w-16 text-center bg-slate-900 border border-slate-600 rounded-xl px-2 py-2 text-white font-bold">`).join('')}</div>
+          </div>
+          <input type="text" value="${escapeHtml(s.note||'')}" onchange="updateSetField('${s.id}','note',this.value)" placeholder="備註..." class="w-full bg-slate-900 border border-slate-600 rounded-xl px-3 py-2 text-slate-200">
+        </div>`;
+      }).join('');
+    }
+    async function addNewSet() {
+      const ex = exercises.find(e => e.id === currentExerciseId);
+      const daySets = logs.filter(l=>l.exerciseId===currentExerciseId && l.date===currentDate).sort((a,b)=>(a.createdAt||0)-(b.createdAt||0));
+      let nl;
+      if (hasCustomFields(ex)) {
+        const fk = ex.customFields[0].key; const fv = daySets.length ? (daySets[daySets.length-1].customValues?.[fk]||'') : '';
+        nl = { id: generateId('log'), exerciseId: currentExerciseId, date: currentDate, customValues: fv?{[fk]:fv}:{}, note:'', createdAt: Date.now() };
+      } else {
+        nl = { id: generateId('log'), exerciseId: currentExerciseId, date: currentDate, weight: daySets.length?(daySets[daySets.length-1].weight||''):'', repsList:[''], reps:'', note:'', createdAt: Date.now() };
+      }
+      await dbPut('logs', nl); logs.push(nl); renderSetsList(); renderHistoryList(); showToast('已新增一組');
+    }
+    async function updateSetField(id,f,v) { const t=logs.find(l=>l.id===id); if(!t)return; t[f]=v; await dbPut('logs',t); renderHistoryList(); showToast('已儲存'); }
+    async function updateCustomSetField(id,k,v) { const t=logs.find(l=>l.id===id); if(!t)return; t.customValues=t.customValues||{}; t.customValues[k]=v; await dbPut('logs',t); renderHistoryList(); showToast('已儲存'); }
+    async function addRepCell(id) { const t=logs.find(l=>l.id===id); if(!t)return; const a=[...getSetRepsArray(t)]; a.push(a[a.length-1]||''); t.repsList=a; t.reps=a.filter(Boolean).join(','); await dbPut('logs',t); renderSetsList(); renderHistoryList(); }
+    async function removeRepCell(id) { const t=logs.find(l=>l.id===id); if(!t)return; const a=[...getSetRepsArray(t)]; if(a.length<=1)return; a.pop(); t.repsList=a; t.reps=a.filter(Boolean).join(','); await dbPut('logs',t); renderSetsList(); renderHistoryList(); }
+    async function updateRepCell(id,i,v) { const t=logs.find(l=>l.id===id); if(!t)return; const a=[...getSetRepsArray(t)]; a[i]=v.trim(); t.repsList=a; t.reps=a.filter(Boolean).join(','); await dbPut('logs',t); renderHistoryList(); showToast('已儲存'); }
+    async function deleteSet(id) { await dbDelete('logs',id); logs=logs.filter(l=>l.id!==id); renderSetsList(); renderHistoryList(); showToast('已刪除'); }
+    function toggleHistorySection() { document.getElementById('historyList').classList.toggle('hidden'); document.getElementById('historyChevron').classList.toggle('rotate-180'); }
+    function renderHistoryList() {
+      const ex = exercises.find(e=>e.id===currentExerciseId);
+      const grouped = {}; logs.filter(l=>l.exerciseId===currentExerciseId).forEach(l=>{(grouped[l.date]=grouped[l.date]||[]).push(l);});
+      const dates = Object.keys(grouped).sort((a,b)=>b.localeCompare(a));
+      document.getElementById('historyCountBadge').textContent = dates.length;
+      document.getElementById('historyList').innerHTML = dates.length ? dates.map(d=>{
+        const sets = grouped[d].sort((a,b)=>(a.createdAt||0)-(b.createdAt||0));
+        return `<div onclick="currentDate='${d}';document.getElementById('workoutDateInput').value='${d}';renderDetailView();" class="bg-cardbg/70 hover:bg-slate-800 border border-slate-700/70 rounded-xl p-3 cursor-pointer"><div class="flex justify-between text-xs mb-1"><span class="font-bold text-blue-400">${d}</span><span class="text-slate-400">${sets.length} 組</span></div>${sets.map((s,i)=>`<div class="text-xs text-slate-300">#${i+1} ${escapeHtml(formatSetSummary(ex,s))}</div>`).join('')}</div>`;
+      }).join('') : `<p class="text-center text-xs text-slate-500 py-4">尚無歷史紀錄</p>`;
+    }
+
+    // ==================== 項目彈窗（分組細項肌群） ====================
+    function renderMuscleChipGroup(containerId, arr, isPrimary) {
+      document.getElementById(containerId).innerHTML = MUSCLE_GROUPS.map(g => `
+        <div class="space-y-1">
+          <div class="text-[10px] font-bold text-slate-500">${escapeHtml(g.category)}</div>
+          <div class="flex flex-wrap gap-1.5">
+            ${g.items.map(m => {
+              const active = arr.includes(m);
+              const cls = isPrimary
+                ? (active ? 'bg-rose-500/25 border-rose-400 text-rose-200' : 'bg-slate-900 border-slate-700 text-slate-400')
+                : (active ? 'bg-amber-500/25 border-amber-400 text-amber-200' : 'bg-slate-900 border-slate-700 text-slate-400');
+              return `<button type="button" onclick="toggleMuscle('${escapeHtml(m)}',${isPrimary})" class="px-2 py-1 rounded-lg text-[11px] font-semibold border ${cls}">${escapeHtml(m)}</button>`;
+            }).join('')}
+          </div>
+        </div>
+      `).join('');
+    }
+    function toggleMuscle(m, isPrimary) {
+      const target = isPrimary ? modalPrimary : modalSecondary;
+      const idx = target.indexOf(m);
+      if (idx >= 0) target.splice(idx, 1); else target.push(m);
+      renderMuscleChipGroup('modalPrimaryChips', modalPrimary, true);
+      renderMuscleChipGroup('modalSecondaryChips', modalSecondary, false);
+    }
+    function addCustomMuscle() {
+      const inp = document.getElementById('customMuscleInput');
+      const v = inp.value.trim(); if (!v) return;
+      if (!getAllMusclesFlat().includes(v)) {
+        let customGroup = MUSCLE_GROUPS.find(g => g.category === '自訂細項');
+        if (!customGroup) { customGroup = { category: '自訂細項', items: [] }; MUSCLE_GROUPS.push(customGroup); }
+        customGroup.items.push(v);
+        localStorage.setItem('gymlog_custom_muscles', JSON.stringify(customGroup.items));
+      }
+      inp.value = '';
+      renderMuscleChipGroup('modalPrimaryChips', modalPrimary, true);
+      renderMuscleChipGroup('modalSecondaryChips', modalSecondary, false);
+      showToast(`已新增細項「${v}」`);
+    }
+    function applyPdfPreset(val) {
+      const idx = parseInt(val, 10); if (isNaN(idx)) return;
+      const p = PDF_EQUIPMENT_PRESETS[idx]; if (!p) return;
+      document.getElementById('modalExerciseName').value = p.name;
+      modalPrimary = [...p.primary]; modalSecondary = [...p.secondary];
+      renderMuscleChipGroup('modalPrimaryChips', modalPrimary, true);
+      renderMuscleChipGroup('modalSecondaryChips', modalSecondary, false);
+      showToast(`已帶入 ${p.name}`);
+    }
+    function renderModalPreview(ex) {
+      document.getElementById('modalImagePreview').innerHTML = modalTempImage ? `<img src="${modalTempImage}" class="w-full h-full object-cover">` : `<span class="text-4xl">${ex?.emoji||'🏋️'}</span>`;
+    }
+    function openExerciseModal(id=null) {
+      editingExerciseId = id; modalImageChanged = false;
+      document.getElementById('pdfPresetSelect').value = '';
+      const del = document.getElementById('modalDeleteBtn');
+      if (id) {
+        const ex = exercises.find(e=>e.id===id); if(!ex)return;
+        document.getElementById('modalTitle').textContent = '編輯健身項目';
+        document.getElementById('modalExerciseName').value = ex.name;
+        modalTempImage = ex.customImage || null;
+        modalPrimary = [...getPrimaryMuscles(ex)]; modalSecondary = [...getSecondaryMuscles(ex)];
+        del.classList.remove('hidden'); renderModalPreview(ex);
+      } else {
+        document.getElementById('modalTitle').textContent = '新增健身項目';
+        document.getElementById('modalExerciseName').value = '';
+        modalTempImage = null; modalPrimary = []; modalSecondary = [];
+        del.classList.add('hidden'); renderModalPreview(null);
+      }
+      renderMuscleChipGroup('modalPrimaryChips', modalPrimary, true);
+      renderMuscleChipGroup('modalSecondaryChips', modalSecondary, false);
+      const m = document.getElementById('exerciseModal'); m.classList.remove('hidden'); m.classList.add('flex');
+    }
+    function closeExerciseModal() { const m=document.getElementById('exerciseModal'); m.classList.add('hidden'); m.classList.remove('flex'); }
+    async function handleModalImageSelect(e) { const f=e.target.files[0]; if(!f)return; modalTempImage=await fileToDataURL(f); modalImageChanged=true; renderModalPreview(editingExerciseId?exercises.find(x=>x.id===editingExerciseId):null); }
+    function resetModalImageToDefault() { modalTempImage=null; modalImageChanged=true; renderModalPreview(null); }
+    async function saveExerciseFromModal() {
+      const name = document.getElementById('modalExerciseName').value.trim();
+      if (!name) return showToast('請輸入項目名稱', true);
+      const presetIdx = parseInt(document.getElementById('pdfPresetSelect').value, 10);
+      const presetTip = !isNaN(presetIdx) ? PDF_EQUIPMENT_PRESETS[presetIdx]?.tip : '';
+      if (editingExerciseId) {
+        const ex = exercises.find(e=>e.id===editingExerciseId);
+        ex.name = name; ex.primaryMuscles = [...modalPrimary]; ex.secondaryMuscles = [...modalSecondary]; ex.muscles = [...modalPrimary];
+        if (!ex.description && presetTip) ex.description = presetTip;
+        if (modalImageChanged) ex.customImage = modalTempImage;
+        await dbPut('exercises', ex); renderHomeGrid(); if (currentExerciseId === ex.id) renderDetailView(); showToast('已更新項目');
+      } else {
+        const newEx = { id: generateId('ex'), name, emoji:'🏋️', customImage: modalTempImage, description: presetTip||'', primaryMuscles:[...modalPrimary], secondaryMuscles:[...modalSecondary], muscles:[...modalPrimary], refImages:[], restSeconds:90, order:exercises.length+1 };
+        await dbPut('exercises', newEx); exercises.push(newEx); renderHomeGrid(); showToast('已新增項目');
+      }
+      closeExerciseModal();
+    }
+    async function deleteCurrentModalExercise() {
+      if (!editingExerciseId) return; const id = editingExerciseId;
+      await dbDelete('exercises', id); exercises = exercises.filter(e=>e.id!==id);
+      for (const l of logs.filter(x=>x.exerciseId===id)) await dbDelete('logs', l.id);
+      logs = logs.filter(x=>x.exerciseId!==id); closeExerciseModal();
+      currentExerciseId===id ? goHome() : renderHomeGrid(); showToast('已刪除');
+    }
+    function triggerQuickImageUpload() { if (currentExerciseId) document.getElementById('quickImageInput').click(); }
+    document.getElementById('quickImageInput').addEventListener('change', async (e) => {
+      const f = e.target.files[0]; e.target.value=''; if (!f || !currentExerciseId) return;
+      const ex = exercises.find(x=>x.id===currentExerciseId); ex.customImage = await fileToDataURL(f);
+      await dbPut('exercises', ex); renderDetailView(); showToast('主圖已更新');
+    });
+
+    // ==================== 統計資料 ====================
+    function getStatsDateRange(period, offset) {
+      const now = new Date();
+      if (period === 'all') return { start:'0000-01-01', end:'9999-12-31', label:'全部歷史紀錄' };
+      if (period === 'week') {
+        const day = now.getDay();
+        const s = new Date(now.getFullYear(), now.getMonth(), now.getDate() + (day===0?-6:1-day) + offset*7);
+        const e = new Date(s.getFullYear(), s.getMonth(), s.getDate()+6);
+        return { start: formatDateYMD(s), end: formatDateYMD(e), label: `${formatDateYMD(s).slice(5)} ～ ${formatDateYMD(e).slice(5)}${offset===0?'（本週）':''}` };
+      }
+      if (period === 'month') {
+        const t = new Date(now.getFullYear(), now.getMonth()+offset, 1);
+        return { start: formatDateYMD(new Date(t.getFullYear(),t.getMonth(),1)), end: formatDateYMD(new Date(t.getFullYear(),t.getMonth()+1,0)), label: `${t.getFullYear()} 年 ${t.getMonth()+1} 月` };
+      }
+      const qTotal = now.getFullYear()*4 + Math.floor(now.getMonth()/3) + offset;
+      const y = Math.floor(qTotal/4), q = qTotal%4;
+      return { start: formatDateYMD(new Date(y,q*3,1)), end: formatDateYMD(new Date(y,q*3+3,0)), label: `${y} 年 Q${q+1}` };
+    }
+    function setStatsPeriod(p) { statsPeriod = p; statsOffset = 0; renderStatsView(); }
+    function shiftStatsOffset(d) { if (statsPeriod !== 'all') { statsOffset += d; renderStatsView(); } }
+
+    function renderStatsView() {
+      document.querySelectorAll('.stats-period-btn').forEach(b => b.className = `stats-period-btn py-2 rounded-xl text-xs font-bold ${b.dataset.period===statsPeriod?'bg-accent text-slate-950':'text-slate-400'}`);
+      const { start, end, label } = getStatsDateRange(statsPeriod, statsOffset);
+      document.getElementById('statsRangeLabel').textContent = label;
+      const filtered = logs.filter(l => l.date >= start && l.date <= end);
+      const exMap = new Map(exercises.map(e => [e.id, e]));
+      const points = {}; let totalPoints = 0;
+      for (const l of filtered) {
+        const ex = exMap.get(l.exerciseId); if (!ex) continue;
+        for (const m of getPrimaryMuscles(ex)) { points[m] = (points[m]||0) + 1; totalPoints += 1; }
+        for (const m of getSecondaryMuscles(ex)) { points[m] = (points[m]||0) + 0.5; totalPoints += 0.5; }
+      }
+      document.getElementById('kpiDays').textContent = new Set(filtered.map(l=>l.date)).size;
+      document.getElementById('kpiSets').textContent = filtered.length;
+      document.getElementById('kpiPoints').textContent = totalPoints.toFixed(1).replace(/\.0$/,'');
+
+      const maxV = Math.max(...Object.values(points), 1);
+      document.getElementById('bodyMapContainer').innerHTML =
+        buildAnnotatedMapHTML('front', '正面解剖圖', points, maxV, false) +
+        buildAnnotatedMapHTML('back', '背面解剖圖', points, maxV, false);
+
+      const rows = getAllMusclesFlat().map(m => ({ m, v: points[m] || 0 })).filter(r => r.v > 0).sort((a,b) => b.v - a.v);
+      document.getElementById('muscleStatsList').innerHTML = rows.length ? rows.map(r => `
+        <div class="space-y-1">
+          <div class="flex justify-between text-xs"><span class="text-slate-200 font-semibold">${escapeHtml(r.m)}</span><span class="text-emerald-400 font-bold">+${r.v.toFixed(1).replace(/\.0$/,'')} 分</span></div>
+          <div class="w-full h-2.5 bg-slate-900 rounded-full overflow-hidden"><div class="h-full rounded-full" style="width:${Math.max(Math.round(r.v/maxV*100),4)}%;background:${heatColor(r.v,maxV)}"></div></div>
+        </div>`).join('') : `<p class="text-center text-xs text-slate-500 py-4">此期間尚無細項肌群積分</p>`;
+
+      const exStats = new Map();
+      for (const l of filtered) { const cur=exStats.get(l.exerciseId)||{sets:0,days:new Set()}; cur.sets++; cur.days.add(l.date); exStats.set(l.exerciseId,cur); }
+      const exRows = [...exStats.entries()].map(([id,s])=>({ex:exMap.get(id),id,...s,days:s.days.size})).filter(x=>x.ex).sort((a,b)=>b.sets-a.sets);
+      document.getElementById('exerciseStatsList').innerHTML = exRows.length ? exRows.map(r=>`
+        <div onclick="openDetailView('${r.id}')" class="flex justify-between items-center p-3 rounded-xl bg-slate-900/75 border border-slate-700/70 cursor-pointer">
+          <div class="min-w-0 pr-2"><div class="text-sm font-bold text-white truncate">${escapeHtml(r.ex.name)}</div><div class="text-[11px] text-slate-400 truncate">主:${getPrimaryMuscles(r.ex).join('/')||'-'} • 輔:${getSecondaryMuscles(r.ex).join('/')||'-'}</div></div>
+          <div class="text-right shrink-0"><div class="text-sm font-extrabold text-emerald-400">${r.sets} 組</div><div class="text-[10px] text-slate-400">${r.days} 天</div></div>
+        </div>`).join('') : `<p class="text-center text-xs text-slate-500 py-4">此期間尚無紀錄</p>`;
+    }
+
+    // ==================== 自訂欄位與備份 ====================
+    function openFieldsModal() { const ex=exercises.find(e=>e.id===currentExerciseId); if(!ex)return; tempCustomFields=hasCustomFields(ex)?ex.customFields.map(f=>({...f})):[]; renderFieldsEditor(); const m=document.getElementById('fieldsModal'); m.classList.remove('hidden'); m.classList.add('flex'); }
+    function closeFieldsModal() { const m=document.getElementById('fieldsModal'); m.classList.add('hidden'); m.classList.remove('flex'); }
+    function renderFieldsEditor() {
+      document.getElementById('fieldsEditorList').innerHTML = tempCustomFields.length ? tempCustomFields.map((f,i)=>`<div class="flex gap-2 items-center"><input value="${escapeHtml(f.label)}" onchange="tempCustomFields[${i}].label=this.value" placeholder="名稱" class="flex-1 bg-slate-900 border border-slate-600 rounded-lg px-2 py-1.5 text-sm text-white"><input value="${escapeHtml(f.unit||'')}" onchange="tempCustomFields[${i}].unit=this.value" placeholder="單位" class="w-20 bg-slate-900 border border-slate-600 rounded-lg px-2 py-1.5 text-sm text-white"><button onclick="tempCustomFields.splice(${i},1);renderFieldsEditor()" class="text-red-400 px-2">✕</button></div>`).join('') : `<p class="text-xs text-slate-400 text-center py-4">預設重訓模式</p>`;
+    }
+    function addFieldEditorRow() { tempCustomFields.push({key:'cf_'+Date.now(),label:'',unit:'',inputmode:'decimal'}); renderFieldsEditor(); }
+    function applyFieldTemplate(t) { tempCustomFields = t==='running'?DEFAULT_RUNNING_FIELDS.map(f=>({...f})):[]; renderFieldsEditor(); }
+    async function saveFieldsFromModal() { const ex=exercises.find(e=>e.id===currentExerciseId); if(!ex)return; const c=tempCustomFields.filter(f=>f.label&&f.label.trim()); if(c.length) ex.customFields=c; else delete ex.customFields; await dbPut('exercises',ex); closeFieldsModal(); renderDetailView(); showToast('欄位已儲存'); }
+
+    function openBackupModal() { const m=document.getElementById('backupModal'); m.classList.remove('hidden'); m.classList.add('flex'); }
+    function closeBackupModal() { const m=document.getElementById('backupModal'); m.classList.add('hidden'); m.classList.remove('flex'); }
+    function csvEscape(v) { const s=String(v??''); return (s.includes(',')||s.includes('"')||s.includes('\n'))?'"'+s.replace(/"/g,'""')+'"':s; }
+    function exportCSV() {
+      const exMap = new Map(exercises.map(e=>[e.id,e]));
+      const rows = [['日期','項目名稱','磅數','次數格','備註']];
+      for (const l of logs) rows.push([l.date, exMap.get(l.exerciseId)?.name||'', l.weight||'', getSetRepsArray(l).join('/'), l.note||'']);
+      const a=document.createElement('a'); a.href=URL.createObjectURL(new Blob(['\uFEFF'+rows.map(r=>r.map(csvEscape).join(',')).join('\r\n')],{type:'text/csv;charset=utf-8;'})); a.download=`GymLog_${getTodayString()}.csv`; a.click(); closeBackupModal(); showToast('CSV 已匯出');
+    }
+    async function exportBackup() {
+      const a=document.createElement('a'); a.href=URL.createObjectURL(new Blob([JSON.stringify({app:'GymLogPWA',version:6,exportedAt:new Date().toISOString(),exercises,logs})],{type:'application/json'})); a.download=`GymLog_Backup_${getTodayString()}.json`; a.click(); closeBackupModal(); showToast('JSON 已匯出');
+    }
+    document.getElementById('importFileInput').addEventListener('change', async (e) => {
+      const f=e.target.files[0]; e.target.value=''; if(!f)return;
+      const data=JSON.parse(await f.text()); if(!Array.isArray(data.exercises)||!Array.isArray(data.logs)) return showToast('格式不正確',true);
+      await dbClear('exercises'); await dbClear('logs');
+      for(const ex of data.exercises) await dbPut('exercises',ex);
+      for(const l of data.logs) await dbPut('logs',l);
+      exercises=data.exercises.sort((a,b)=>(a.order||999)-(b.order||999)); logs=data.logs; renderHomeGrid(); closeBackupModal(); showToast('還原成功');
+    });
+
+    window.addEventListener('DOMContentLoaded', initApp);
+  </script>
+</body>
+</html>
